@@ -9,9 +9,8 @@ import Foundation
 import CryptoKit
 
 public final class CryptoVault {
-    public init() {
-        
-    }
+    public init() {}
+    
     public func generateSecureEnclaveKey() throws -> SecureEnclave.P256.KeyAgreement.PrivateKey {
         guard SecureEnclave.isAvailable else {
             throw KeyError.secureEnclaveUnavailable
