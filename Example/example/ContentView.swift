@@ -18,10 +18,10 @@ struct FeatureResult: Identifiable {
 struct ContentView: View {
     private let features: [Feature] = [
         Feature(
-            title: "Generate Secure Enclave Key",
-            description: "Generate Secure Enclave Key",
+            title: "Ed25519 sign",
+            description: "Create a wrapped key and sign a message",
             icon: "checkmark.shield",
-            code: .generateSecureEnclaveKey
+            code: .ed25519Sign
         ),
         Feature(
             title: "AES-256-GCM round trip",
@@ -31,9 +31,6 @@ struct ContentView: View {
         ),
     ]
     
-    private let cryptoVault = CryptoVault()
-    
-    private let exampleKey = "example-login-key-2"
     @State private var domainState: String = "-"
     @State private var result: FeatureResult?
     
@@ -59,43 +56,30 @@ struct ContentView: View {
     
     private func handle(_ feature: Feature) {
         switch feature.code {
-        case .generateSecureEnclaveKey:
+        case .ed25519Sign:
             do {
-                let serviceIdentifer = "com.example.myapp"
-                let keyIdentifier = "poc-key"
-                
-                var privateKeyData = try cryptoVault.loadKeyFromKeyChain(
-                    keyIdentifier: keyIdentifier,
-                    serviceIdentifier: serviceIdentifer,
+                let signer = try Ed25519Signer()
+                let keyID: UInt32 = 1
+                let info = try signer.keyInfo(keyID: keyID) ?? signer.generateKey(keyID: keyID)
+
+                let message = try SignedMessage.build(
+                    SignedMessageConfiguration(
+                        label: "example/v1/login",
+                        keyID: keyID,
+                        identifier: Data("user-42".utf8),
+                        challenge: Data("challenge-from-server".utf8),
+                        timestamp: Date()
+                    )
                 )
-                
-                var privateKey: SecureEnclave.P256.KeyAgreement.PrivateKey?
-                
-                if (privateKeyData != nil) {
-                    print("masuk private key exist inside keychain")
-                    privateKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(
-                        dataRepresentation: privateKeyData!
-                    )
-                }
-                
-                if privateKeyData == nil {
-                    print("masuk private key not exist inside keychain")
-                    let generatedPrivateKey = try cryptoVault.generateSecureEnclaveKey()
-                    print("masuk successfully generated private key from secure enclave")
-                    try cryptoVault.saveKeyInsideKeyChain(
-                        keyIdentifier: keyIdentifier,
-                        serviceIdentifier: serviceIdentifer,
-                        data: generatedPrivateKey.dataRepresentation,
-                    )
-                    print("masuk successfully save private key data representation to keychain")
-                    privateKey = generatedPrivateKey
-                }
-                
+                let signature = try signer.sign(message, keyID: keyID)
+
                 result = FeatureResult(
                     title: feature.title,
-                    description: privateKey == nil
-                        ? "No key available"
-                        : "Secure Enclave key ready"
+                    description: """
+                        Protection: \(info.protection)
+                        Public key: \(info.publicKey.base64EncodedString())
+                        Payload: \(signature.payload.count) bytes
+                        """
                 )
             } catch {
                 result = FeatureResult(title: feature.title, description: "Error: \(error)")
@@ -107,25 +91,10 @@ struct ContentView: View {
                 let key = AESGCMCipher.generateKey()
                 let context = Data("demo-record-1".utf8)
 
-                let payload = try cipher.encrypt(
-                    Data("P4ssw0rd".utf8),
-                    using: key,
-                    keyID: 1,
-                    context: context
-                )
-                let opened = try cipher.decrypt(
-                    payload,
-                    using: key,
-                    expectedKeyID: 1,
-                    context: context
-                )
-
-                // The same payload must not open under a different context.
+                let payload = try cipher.encrypt(Data("P4ssw0rd".utf8), using: key, keyID: 1, context: context)
+                let opened = try cipher.decrypt(payload, using: key, expectedKeyID: 1, context: context)
                 let wrongContextRejected = (try? cipher.decrypt(
-                    payload,
-                    using: key,
-                    expectedKeyID: 1,
-                    context: Data("demo-record-2".utf8)
+                    payload, using: key, expectedKeyID: 1, context: Data("demo-record-2".utf8)
                 )) == nil
 
                 result = FeatureResult(
@@ -141,7 +110,7 @@ struct ContentView: View {
             }
         }
     }
-    
+
     struct FeatureRow: View {
         let feature: Feature
         

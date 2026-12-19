@@ -6,7 +6,7 @@
 //
 
 enum FeatureType: Hashable {
-    case generateSecureEnclaveKey
+    case ed25519Sign
     case aesGCMRoundTrip
 }
 

@@ -12,14 +12,10 @@ let package = Package(
         .library(name: "CryptoVault", targets: ["CryptoVault"]),
     ],
     targets: [
-        .target(
-            name: "CryptoVault",
-            path: "CryptoVault"
-        ),
+        .target(name: "CryptoVault"),
         .testTarget(
             name: "CryptoVaultTests",
-            dependencies: ["CryptoVault"],
-            path: "Tests/CryptoVaultTests"
+            dependencies: ["CryptoVault"]
         ),
     ]
 )

@@ -4,7 +4,7 @@ import XCTest
 @testable import CryptoVault
 
 /// Runs `Vectors/aes-gcm-v1.json`, the file every platform must pass.
-final class VectorTests: XCTestCase {
+final class AESVectorTests: XCTestCase {
     private struct Primitive: Decodable {
         let name, key, nonce, aad, plaintext, ciphertext, tag: String
     }
@@ -26,12 +26,7 @@ final class VectorTests: XCTestCase {
     }
 
     private func loadVectors() throws -> VectorFile {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()  // CryptoVaultTests
-            .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()  // package root
-        let url = root.appendingPathComponent("Vectors/aes-gcm-v1.json")
-        return try JSONDecoder().decode(VectorFile.self, from: Data(contentsOf: url))
+        try VectorLoader.load("aes-gcm-v1", as: VectorFile.self)
     }
 
     func testVectorFileHasContent() throws {
@@ -98,19 +93,5 @@ final class VectorTests: XCTestCase {
                 XCTAssertEqual(error as? CryptoVaultError, .decryptionFailed, vector.name)
             }
         }
-    }
-}
-
-extension Data {
-    fileprivate init(hex: String) {
-        precondition(hex.count % 2 == 0, "odd hex length")
-        var bytes = [UInt8]()
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 2)
-            bytes.append(UInt8(hex[index..<next], radix: 16)!)
-            index = next
-        }
-        self.init(bytes)
     }
 }
