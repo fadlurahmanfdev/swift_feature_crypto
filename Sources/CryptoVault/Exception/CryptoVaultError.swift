@@ -19,21 +19,20 @@ public enum CryptoVaultError: Error, Equatable {
     case invalidKey
 
     /// Decryption failed. This is the only error `AESGCMCipher.decrypt`
-    /// throws. It does not say why: a short payload, an unknown version, a
-    /// wrong key ID, a wrong key, a wrong label or context, and a changed byte
-    /// all look the same to the caller.
+    /// throws. It does not say why: a short input, a wrong key, a wrong `aad`
+    /// and a changed byte all look the same to the caller.
     case decryptionFailed
 
     // MARK: Shared
 
-    /// A configuration or a message field is invalid: for example an empty
-    /// label, an empty service name, or an empty identifier.
+    /// A configuration is invalid: for example an empty or oversized service
+    /// name.
     case invalidConfiguration
 
     // MARK: Ed25519
 
-    /// The message is larger than `SignedMessage.maximumByteCount`. Sign a
-    /// digest of large data and put the digest in the signed message.
+    /// The message is larger than `Ed25519Signer.maximumMessageByteCount`.
+    /// Sign a digest of large data instead of the data.
     case messageTooLarge
 
     /// A key with this key ID already exists. A key is never overwritten

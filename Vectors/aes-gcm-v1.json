@@ -1,6 +1,6 @@
 {
-  "format": "CryptoVault AES payload format, version 1",
-  "description": "All values are hex unless noted. Keys are obviously fake. Payload layout: version(1)|keyID(4 BE)|nonce(12)|ciphertext|tag(16). aad = version(1)|keyID(4 BE)|labelLength(2 BE)|label(UTF-8)|context.",
+  "format": "CryptoVault AES-256-GCM vectors, version 1",
+  "description": "All values are hex unless noted. Keys are obviously fake. The sealed form is nonce(12)|ciphertext|tag(16), the same bytes CryptoKit returns as `combined`. The library authenticates the aad bytes it is given and adds nothing: aad values here are opaque bytes. `primitive` holds NIST known answers. `sealed` entries must decrypt to `plaintext`, and sealing with the given nonce must reproduce `sealed`. Every `negative` entry must fail with the same error.",
   "primitive": [
     {
       "name": "NIST-GCM-spec-test-case-16-aes256",
@@ -21,166 +21,106 @@
       "tag": "530f8afbc74536b9a963b4f1c4cb738b"
     }
   ],
-  "payloads": [
+  "sealed": [
+    {
+      "name": "nist-test-case-16",
+      "key": "feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308",
+      "aad": "feedfacedeadbeeffeedfacedeadbeefabaddad2",
+      "plaintext": "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39",
+      "nonce": "cafebabefacedbaddecaf888",
+      "sealed": "cafebabefacedbaddecaf888522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f66276fc6ece0f4e1768cddf8853bb2d551b"
+    },
+    {
+      "name": "all-zero-key-empty-message-empty-aad",
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "aad": "",
+      "plaintext": "",
+      "nonce": "000000000000000000000000",
+      "sealed": "000000000000000000000000530f8afbc74536b9a963b4f1c4cb738b"
+    },
     {
       "name": "basic",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "keyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
       "plaintext": "68656c6c6f207661756c74",
       "nonce": "a0a1a2a3a4a5a6a7a8a9aaab",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
-      "name": "empty-plaintext-empty-context-max-keyid",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "keyID": 4294967295,
-      "label": "example/v1/vector",
-      "context": "",
-      "plaintext": "",
-      "nonce": "b0b1b2b3b4b5b6b7b8b9babb",
-      "payload": "01ffffffffb0b1b2b3b4b5b6b7b8b9babb8c1e15b335a3c1ce572a9e2c4e32d3db"
-    },
-    {
-      "name": "unicode-label-binary-plaintext",
+      "name": "binary-plaintext-binary-aad",
       "key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
-      "keyID": 16909060,
-      "label": "contoh/v1/é暗",
-      "context": "00ff01fe",
+      "aad": "0101020304000f636f6e746f682f76312fc3a9e69a9700ff01fe",
       "plaintext": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
       "nonce": "c0c1c2c3c4c5c6c7c8c9cacb",
-      "payload": "0101020304c0c1c2c3c4c5c6c7c8c9cacb6a923bf2876a4dec722c54b025d0cd03915d90c308b2407a61561abae9acb72ba1ed706bce5b0571d7b814dff3d2a9c7a9481b047ecf5a421d03bcc23a34951ef11b014268035e5f342d667e70013698"
+      "sealed": "c0c1c2c3c4c5c6c7c8c9cacb6a923bf2876a4dec722c54b025d0cd03915d90c308b2407a61561abae9acb72ba1ed706bce5b0571d7b814dff3d2a9c7a9481b047ecf5a421d03bcc23a34951ef11b014268035e5f342d667e70013698"
     }
   ],
   "negative": [
     {
       "name": "wrong-key",
       "key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
-      "name": "wrong-label",
+      "name": "wrong-aad",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/other",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "aad": "010000000100106578616d706c652f76312f6f746865727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
-      "name": "wrong-context",
+      "name": "empty-aad-instead-of-bound-aad",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3433",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
-    },
-    {
-      "name": "empty-context-instead-of-bound-context",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
-    },
-    {
-      "name": "flipped-version-byte",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0000000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
-    },
-    {
-      "name": "unknown-version-0x02",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0200000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
-    },
-    {
-      "name": "wrong-expected-key-id",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 2,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
-    },
-    {
-      "name": "flipped-key-id-in-payload",
-      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000000a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "aad": "",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
       "name": "flipped-nonce-byte",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a1a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a1a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
       "name": "flipped-ciphertext-byte",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8f7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8f7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a"
     },
     {
       "name": "flipped-tag-byte",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249b"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249b"
     },
     {
       "name": "truncated-tag",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b224"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b224"
     },
     {
       "name": "missing-tag",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3"
     },
     {
       "name": "appended-byte",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0100000001a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a00"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bdf917e7be94ab6b9315b2249a00"
     },
     {
-      "name": "short-payload-32-bytes",
+      "name": "short-27-bytes",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": "0000000000000000000000000000000000000000000000000000000000000000"
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": "a0a1a2a3a4a5a6a7a8a9aaab8e7d10412aeb74de1709f3f69a26bd"
     },
     {
-      "name": "empty-payload",
+      "name": "empty-input",
       "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "expectedKeyID": 1,
-      "label": "example/v1/vector",
-      "context": "7265636f72642d3432",
-      "payload": ""
+      "aad": "010000000100116578616d706c652f76312f766563746f727265636f72642d3432",
+      "sealed": ""
     }
   ]
 }

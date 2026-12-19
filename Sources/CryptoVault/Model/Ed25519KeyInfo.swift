@@ -8,8 +8,8 @@ import Foundation
 /// The public facts about a signing key. Send these to the recipient at
 /// enrollment. The private key is never part of this type.
 public struct Ed25519KeyInfo: Sendable, Equatable {
-    /// The key ID the key was created with. It is written into every payload
-    /// and every signed message.
+    /// The key ID the key was created with. It names the key in the signer's
+    /// storage. Whether and how it travels to the recipient is your contract.
     public let keyID: UInt32
 
     /// The raw 32-byte Ed25519 public key.

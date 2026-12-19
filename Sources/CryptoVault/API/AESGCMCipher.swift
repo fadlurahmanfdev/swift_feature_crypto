@@ -6,113 +6,85 @@
 import CryptoKit
 import Foundation
 
-/// AES-256-GCM encryption with a fixed, versioned payload format.
+/// AES-256-GCM encryption. It does the cryptography and nothing else.
 ///
-/// Payload layout (all integers big-endian):
+/// The sealed form is the standard one, the same bytes CryptoKit calls
+/// `combined`:
 ///
-///     | version (1) | keyID (4) | nonce (12) | ciphertext (n) | tag (16) |
+///     | nonce (12) | ciphertext (n) | tag (16) |
 ///
-/// The authenticated data (`aad`) is built from the version, the key ID, the
-/// `label` and the caller `context`, so a payload cannot be opened under a
-/// different label, context or key ID. The exact byte format is the contract
-/// shared with the Android and Flutter implementations.
+/// **What it does for you.**
+/// - A fresh random 96-bit nonce for every message, made by CryptoKit. You
+///   never supply one.
+/// - The `aad` you pass is authenticated exactly as given. Decryption fails if
+///   it differs by one byte.
+/// - Every decryption failure is the same error, with no detail about why.
+///   No partial plaintext is ever returned.
 ///
-/// Use a different `label` for every flow, for example `"<app>/v1/<flow>"`.
+/// **What it does not do.** Everything around the sealed bytes is your
+/// contract, not the library's: a version byte, a key ID, a label, what goes
+/// into `aad`, replay and ordering rules. Build them in your own app.
 ///
-/// What this type does **not** do. These are the caller's job:
-///
-/// - **Count messages.** Nonces are random 96-bit values. Rotate the key
-///   before about 2^32 messages under one key.
+/// **Your job, not the library's.**
+/// - **Count messages.** Nonces are random. Rotate the key before about 2^32
+///   messages under one key.
 /// - **One key per purpose.** Never use one key for two jobs.
-/// - **Replay, ordering and sender identity.** Put a message ID or sequence
-///   number in `context` and reject repeats.
-/// - **Large data.** Do not encrypt a large file as one message. Chunking is
-///   not part of version 1.
+/// - **Large data.** Do not encrypt a large file as one message.
 /// - **Store the key.** Keep it in the Keychain or wrap it with a Secure
 ///   Enclave key. Never hard-code it or log it.
 /// - **Wipe memory.** `Data` and `SymmetricKey` cannot be zeroed reliably in
 ///   Swift. Keep secrets in the narrowest scope.
-public struct AESGCMCipher {
-    static let version: UInt8 = 0x01
+public enum AESGCMCipher {
     static let keyByteCount = 32
     static let nonceByteCount = 12
     static let tagByteCount = 16
-    static let headerByteCount = 1 + 4
-    static let minimumPayloadByteCount = headerByteCount + nonceByteCount + tagByteCount
 
-    private let label: Data
-
-    /// - Parameter label: UTF-8 text naming the flow and version. It must be
-    ///   1 to 65535 bytes long. An empty or oversized label is a programmer
-    ///   mistake and traps.
-    public init(label: String) {
-        let bytes = Data(label.utf8)
-        precondition(
-            (1...Int(UInt16.max)).contains(bytes.count),
-            "CryptoVault: label must be 1 to 65535 UTF-8 bytes"
-        )
-        self.label = bytes
-    }
+    /// The shortest valid sealed value: a nonce and a tag around an empty message.
+    public static let minimumSealedByteCount = nonceByteCount + tagByteCount
 
     /// Generates a new random 256-bit key from the system secure random source.
     public static func generateKey() -> SymmetricKey {
         SymmetricKey(size: .bits256)
     }
 
-    /// Encrypts `plaintext` and returns the payload.
+    /// Encrypts `plaintext` and returns `nonce | ciphertext | tag`.
     ///
     /// - Parameters:
     ///   - key: A 256-bit key.
-    ///   - keyID: Application-chosen identifier of `key`, stored in the payload.
-    ///   - context: Bytes bound to the payload, for example a record ID.
-    ///     The recipient must supply the same bytes. May be empty.
+    ///   - aad: Bytes that are authenticated but not encrypted. The reader
+    ///     must pass the same bytes. May be empty.
     /// - Throws: `CryptoVaultError.invalidKey` if the key is not 256 bits.
-    public func encrypt(
+    public static func encrypt(
         _ plaintext: Data,
         using key: SymmetricKey,
-        keyID: UInt32,
-        context: Data
+        authenticating aad: Data = Data()
     ) throws -> Data {
-        try encrypt(plaintext, using: key, keyID: keyID, context: context, nonce: nil)
+        try encrypt(plaintext, using: key, authenticating: aad, nonce: nil)
     }
 
-    /// Verifies and decrypts a payload produced by `encrypt`.
+    /// Verifies and decrypts a value produced by `encrypt`.
     ///
     /// - Parameters:
-    ///   - expectedKeyID: The key ID the caller expects the payload to carry.
-    ///   - context: The same bytes given to `encrypt`.
+    ///   - sealed: `nonce | ciphertext | tag`.
+    ///   - aad: The same bytes given to `encrypt`.
     /// - Throws: `CryptoVaultError.decryptionFailed` for every failure, with
-    ///   no detail about the cause. No partial plaintext is ever returned.
-    public func decrypt(
-        _ payload: Data,
+    ///   no detail about the cause.
+    public static func decrypt(
+        _ sealed: Data,
         using key: SymmetricKey,
-        expectedKeyID: UInt32,
-        context: Data
+        authenticating aad: Data = Data()
     ) throws -> Data {
         // Re-base the indices so a Data slice behaves like a fresh Data.
-        let payload = Data(payload)
+        let sealed = Data(sealed)
 
-        // 1. Length, 2. version, 3. key ID, 4. key size.
-        guard payload.count >= Self.minimumPayloadByteCount,
-              payload[0] == Self.version,
-              Self.keyID(in: payload) == expectedKeyID,
-              key.bitCount == Self.keyByteCount * 8
+        guard sealed.count >= minimumSealedByteCount,
+              key.bitCount == keyByteCount * 8
         else {
             throw CryptoVaultError.decryptionFailed
         }
 
-        // 5. Rebuild aad. Version and key ID equal the checked header values.
-        let aad = makeAAD(keyID: expectedKeyID, context: context)
-
-        // 6. Verify the tag and decrypt in one operation.
-        let nonceEnd = Self.headerByteCount + Self.nonceByteCount
-        let tagStart = payload.count - Self.tagByteCount
         do {
-            let box = try AES.GCM.SealedBox(
-                nonce: AES.GCM.Nonce(data: payload[Self.headerByteCount..<nonceEnd]),
-                ciphertext: payload[nonceEnd..<tagStart],
-                tag: payload[tagStart...]
-            )
+            let box = try AES.GCM.SealedBox(combined: sealed)
             return try AES.GCM.open(box, using: key, authenticating: aad)
         } catch {
             throw CryptoVaultError.decryptionFailed
@@ -122,46 +94,21 @@ public struct AESGCMCipher {
     // MARK: - Internal
 
     /// Encrypt with an optional fixed nonce. Internal on purpose: production
-    /// code never supplies a nonce. Tests use it to produce known payloads.
-    func encrypt(
+    /// code never supplies a nonce. Tests use it to reproduce known vectors.
+    static func encrypt(
         _ plaintext: Data,
         using key: SymmetricKey,
-        keyID: UInt32,
-        context: Data,
+        authenticating aad: Data,
         nonce: AES.GCM.Nonce?
     ) throws -> Data {
-        guard key.bitCount == Self.keyByteCount * 8 else {
+        guard key.bitCount == keyByteCount * 8 else {
             throw CryptoVaultError.invalidKey
         }
-
-        let aad = makeAAD(keyID: keyID, context: context)
         let box = try AES.GCM.seal(plaintext, using: key, nonce: nonce, authenticating: aad)
-
-        var payload = Data(capacity: Self.minimumPayloadByteCount + plaintext.count)
-        payload.append(Self.version)
-        payload.append(contentsOf: Self.bigEndianBytes(of: keyID))
-        payload.append(contentsOf: box.nonce)
-        payload.append(box.ciphertext)
-        payload.append(box.tag)
-        return payload
-    }
-
-    /// `version (1) | keyID (4) | labelLength (2) | label | context`
-    func makeAAD(keyID: UInt32, context: Data) -> Data {
-        var aad = Data(capacity: 1 + 4 + 2 + label.count + context.count)
-        aad.append(Self.version)
-        aad.append(contentsOf: Self.bigEndianBytes(of: keyID))
-        aad.append(contentsOf: Self.bigEndianBytes(of: UInt16(label.count)))
-        aad.append(label)
-        aad.append(context)
-        return aad
-    }
-
-    private static func bigEndianBytes<T: FixedWidthInteger>(of value: T) -> [UInt8] {
-        withUnsafeBytes(of: value.bigEndian) { Array($0) }
-    }
-
-    private static func keyID(in payload: Data) -> UInt32 {
-        payload[1..<5].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        guard let combined = box.combined else {
+            // Not reachable with a 12-byte nonce, which is the only size used.
+            throw CryptoVaultError.invalidKey
+        }
+        return combined
     }
 }

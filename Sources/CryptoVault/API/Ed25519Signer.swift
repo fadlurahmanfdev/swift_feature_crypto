@@ -29,16 +29,22 @@ import Foundation
 ///   returned.
 /// - A key is never overwritten. Replacing one means deleting it first.
 ///
-/// **What it does not do.** It does not give replay protection, ordering or
-/// authorization: build the message with `SignedMessage` and let the recipient
-/// enforce challenge, freshness and permissions. It does not wipe memory:
-/// Swift cannot zero `Data` reliably, so the seed is cleared best-effort.
+/// **What it does not do.** It signs the bytes you pass, unchanged. It does
+/// not build a message, add a label, a key ID or a timestamp, or wrap the
+/// signature in a payload: that layout is your contract with the recipient,
+/// and it also gives the replay protection, ordering and authorization that a
+/// signature alone does not. It does not wipe memory: Swift cannot zero
+/// `Data` reliably, so the seed is cleared best-effort.
 ///
 /// **Key loss.** A reinstall, a restore, a device change or a lost Secure
 /// Enclave key makes the private key unrecoverable. `sign` then throws
 /// `CryptoVaultError.keyUnavailable`: create a new key and register its public
 /// key with the recipient again.
 public struct Ed25519Signer: Sendable {
+    /// The largest message `sign` accepts, in bytes. Ed25519 signs the whole
+    /// message in one call. Sign a digest of large data instead of the data.
+    public static let maximumMessageByteCount = 1_048_576
+
     private let configuration: ResolvedEd25519Configuration
     private let vault: any SeedVault
 
@@ -63,8 +69,8 @@ public struct Ed25519Signer: Sendable {
     /// Run it once per key, before the first use, and register the returned
     /// public key and protection level with the recipient.
     ///
-    /// - Parameter keyID: The ID of the new key. Use one key ID per key and per
-    ///   purpose. It is written into every payload and signed message.
+    /// - Parameter keyID: The ID of the new key. It names the key in this
+    ///   signer's storage. Use one key ID per key and per purpose.
     /// - Returns: The public key and the protection level.
     /// - Throws: `keyAlreadyExists` if the ID is taken, `hardwareUnavailable`
     ///   if `requireHardware` is set and there is no Secure Enclave, or
@@ -99,17 +105,17 @@ public struct Ed25519Signer: Sendable {
 
     /// Signs a message.
     ///
-    /// Pass the exact bytes the recipient will rebuild, normally the result of
-    /// `SignedMessage.build(_:)`. Never sign a parsed or re-encoded form.
+    /// Pass the exact bytes the recipient will verify. They are signed
+    /// unchanged. Never sign a parsed or re-encoded form.
     ///
     /// - Parameters:
-    ///   - message: The bytes to sign, at most `SignedMessage.maximumByteCount`.
+    ///   - message: The bytes to sign, at most `maximumMessageByteCount`.
     ///   - keyID: The key that signs.
-    /// - Returns: The signature and the payload to send.
+    /// - Returns: The raw 64-byte Ed25519 signature.
     /// - Throws: `messageTooLarge`, `keyUnavailable` (no key, or the key is
     ///   lost or invalidated) or `signingFailed`.
-    public func sign(_ message: Data, keyID: UInt32) throws -> Ed25519Signature {
-        guard message.count <= SignedMessage.maximumByteCount else {
+    public func sign(_ message: Data, keyID: UInt32) throws -> Data {
+        guard message.count <= Self.maximumMessageByteCount else {
             throw CryptoVaultError.messageTooLarge
         }
         guard let record = try vault.record(for: keyID) else {
@@ -134,7 +140,7 @@ public struct Ed25519Signer: Sendable {
         ) else {
             throw CryptoVaultError.signingFailed
         }
-        return Ed25519Signature(keyID: keyID, signature: signature)
+        return signature
     }
 
     /// Deletes a key and its wrapping key. Deleting a key that does not exist

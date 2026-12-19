@@ -62,23 +62,23 @@ struct ContentView: View {
                 let keyID: UInt32 = 1
                 let info = try signer.keyInfo(keyID: keyID) ?? signer.generateKey(keyID: keyID)
 
-                let message = try SignedMessage.build(
-                    SignedMessageConfiguration(
-                        label: "example/v1/login",
-                        keyID: keyID,
-                        identifier: Data("user-42".utf8),
-                        challenge: Data("challenge-from-server".utf8),
-                        timestamp: Date()
-                    )
+                // The message layout and the label are this app's own contract,
+                // see AppContract.swift. The library signs these bytes unchanged.
+                let message = LoginSignedMessage.build(
+                    keyID: keyID,
+                    identifier: Data("user-42".utf8),
+                    challenge: Data("challenge-from-server".utf8),
+                    timestamp: Date()
                 )
                 let signature = try signer.sign(message, keyID: keyID)
+                let payload = LoginSignedMessage.payload(keyID: keyID, signature: signature)
 
                 result = FeatureResult(
                     title: feature.title,
                     description: """
                         Protection: \(info.protection)
                         Public key: \(info.publicKey.base64EncodedString())
-                        Payload: \(signature.payload.count) bytes
+                        Signature: \(signature.count) bytes (app payload: \(payload.count) bytes)
                         """
                 )
             } catch {
@@ -87,13 +87,15 @@ struct ContentView: View {
 
         case .aesGCMRoundTrip:
             do {
-                let cipher = AESGCMCipher(label: "example/v1/aes-demo")
+                // The envelope (version, key ID, label, aad) is this app's own
+                // contract, see AppContract.swift. The library seals nonce | ciphertext | tag.
+                let envelope = DemoEnvelope(label: "example/v1/aes-demo")
                 let key = AESGCMCipher.generateKey()
                 let context = Data("demo-record-1".utf8)
 
-                let payload = try cipher.encrypt(Data("P4ssw0rd".utf8), using: key, keyID: 1, context: context)
-                let opened = try cipher.decrypt(payload, using: key, expectedKeyID: 1, context: context)
-                let wrongContextRejected = (try? cipher.decrypt(
+                let payload = try envelope.seal(Data("P4ssw0rd".utf8), using: key, keyID: 1, context: context)
+                let opened = try envelope.open(payload, using: key, expectedKeyID: 1, context: context)
+                let wrongContextRejected = (try? envelope.open(
                     payload, using: key, expectedKeyID: 1, context: Data("demo-record-2".utf8)
                 )) == nil
 

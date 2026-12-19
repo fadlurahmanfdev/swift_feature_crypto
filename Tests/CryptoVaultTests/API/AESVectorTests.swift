@@ -9,19 +9,17 @@ final class AESVectorTests: XCTestCase {
         let name, key, nonce, aad, plaintext, ciphertext, tag: String
     }
 
-    private struct PayloadVector: Decodable {
-        let name, key, label, context, plaintext, nonce, payload: String
-        let keyID: UInt32
+    private struct SealedVector: Decodable {
+        let name, key, aad, plaintext, nonce, sealed: String
     }
 
     private struct NegativeVector: Decodable {
-        let name, key, label, context, payload: String
-        let expectedKeyID: UInt32
+        let name, key, aad, sealed: String
     }
 
     private struct VectorFile: Decodable {
         let primitive: [Primitive]
-        let payloads: [PayloadVector]
+        let sealed: [SealedVector]
         let negative: [NegativeVector]
     }
 
@@ -32,7 +30,7 @@ final class AESVectorTests: XCTestCase {
     func testVectorFileHasContent() throws {
         let vectors = try loadVectors()
         XCTAssertGreaterThanOrEqual(vectors.primitive.count, 2)
-        XCTAssertGreaterThanOrEqual(vectors.payloads.count, 3)
+        XCTAssertGreaterThanOrEqual(vectors.sealed.count, 4)
         XCTAssertGreaterThanOrEqual(vectors.negative.count, 8)
     }
 
@@ -54,39 +52,32 @@ final class AESVectorTests: XCTestCase {
         }
     }
 
-    /// Stored payloads decrypt, and the format code reproduces them byte for byte.
-    func testPayloadVectors() throws {
-        for vector in try loadVectors().payloads {
-            let cipher = AESGCMCipher(label: vector.label)
+    /// Stored sealed values decrypt, and the library reproduces them byte for byte.
+    func testSealedVectors() throws {
+        for vector in try loadVectors().sealed {
             let key = SymmetricKey(data: Data(hex: vector.key))
-            let payload = Data(hex: vector.payload)
+            let sealed = Data(hex: vector.sealed)
+            let aad = Data(hex: vector.aad)
 
-            let opened = try cipher.decrypt(
-                payload, using: key, expectedKeyID: vector.keyID, context: Data(hex: vector.context)
-            )
+            let opened = try AESGCMCipher.decrypt(sealed, using: key, authenticating: aad)
             XCTAssertEqual(opened, Data(hex: vector.plaintext), vector.name)
 
-            let rebuilt = try cipher.encrypt(
+            let rebuilt = try AESGCMCipher.encrypt(
                 Data(hex: vector.plaintext),
                 using: key,
-                keyID: vector.keyID,
-                context: Data(hex: vector.context),
+                authenticating: aad,
                 nonce: AES.GCM.Nonce(data: Data(hex: vector.nonce))
             )
-            XCTAssertEqual(rebuilt, payload, vector.name)
+            XCTAssertEqual(rebuilt, sealed, vector.name)
         }
     }
 
     func testNegativeVectorsAllFailWithTheSameError() throws {
         for vector in try loadVectors().negative {
-            let cipher = AESGCMCipher(label: vector.label)
             let key = SymmetricKey(data: Data(hex: vector.key))
             XCTAssertThrowsError(
-                try cipher.decrypt(
-                    Data(hex: vector.payload),
-                    using: key,
-                    expectedKeyID: vector.expectedKeyID,
-                    context: Data(hex: vector.context)
+                try AESGCMCipher.decrypt(
+                    Data(hex: vector.sealed), using: key, authenticating: Data(hex: vector.aad)
                 ),
                 vector.name
             ) { error in

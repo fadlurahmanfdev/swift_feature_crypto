@@ -3,13 +3,13 @@
 ## Unreleased
 
 ### Added
-- `Ed25519Signer`, `SignedMessage` and the strict verification profile (S below the group order, no small-order or non-canonical points). The seed is wrapped by a Secure Enclave key (software wrapping key where there is none) and never stored in the clear.
+- `Ed25519Signer` (`generateKey`, `keyInfo`, `sign`, `deleteKey`; `sign` returns the raw 64-byte signature) and the strict verification profile (S below the group order, no small-order or non-canonical points). The seed is wrapped by a Secure Enclave key (software wrapping key where there is none) and never stored in the clear.
 - `Vectors/ed25519-v1.json`, generated with OpenSSL.
 - Swift Package (`Package.swift`, iOS 16 / macOS 13) with a test target.
-- `AESGCMCipher`: AES-256-GCM encrypt and decrypt with a versioned payload format (`version | keyID | nonce | ciphertext | tag`).
-- `CryptoVaultError` (`invalidKey`, `decryptionFailed`).
-- `Vectors/aes-gcm-v1.json`: shared test vectors (NIST primitive vectors, payload vectors, negative vectors).
-- Example app feature: AES-GCM round trip.
+- `AESGCMCipher`: AES-256-GCM encrypt and decrypt of `nonce | ciphertext | tag` with caller-supplied `aad`. No label, key ID or version is added: the contract belongs to the app.
+- `CryptoVaultError`.
+- `Vectors/aes-gcm-v1.json`: shared test vectors (NIST primitive vectors, sealed vectors, negative vectors).
+- Example app features: AES-GCM round trip and Ed25519 signing. `Example/example/AppContract.swift` shows an app-owned contract (signed-message layout, label, payload envelope).
 
 ### Changed
 - Sources moved to `Sources/CryptoVault` with `API`, `Model`, `Exception`, `Configuration` and `Internal` folders. The example app is now `Example/`.

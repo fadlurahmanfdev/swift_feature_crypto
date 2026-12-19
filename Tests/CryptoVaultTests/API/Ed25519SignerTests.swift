@@ -8,14 +8,8 @@ final class Ed25519SignerTests: XCTestCase {
         let name, seed, publicKey, message, signature: String
     }
 
-    private struct PayloadVector: Decodable {
-        let name, signature, payload: String
-        let keyID: UInt32
-    }
-
     private struct VectorFile: Decodable {
         let signatures: [SignatureVector]
-        let payloads: [PayloadVector]
     }
 
     private func makeSigner(
@@ -103,11 +97,10 @@ final class Ed25519SignerTests: XCTestCase {
 
         let result = try signer.sign(message, keyID: 5)
 
-        XCTAssertEqual(result.keyID, 5)
-        XCTAssertEqual(result.signature.count, 64)
-        XCTAssertTrue(Ed25519Verification.isValid(signature: result.signature, message: message, publicKey: info.publicKey))
+        XCTAssertEqual(result.count, 64)
+        XCTAssertTrue(Ed25519Verification.isValid(signature: result, message: message, publicKey: info.publicKey))
         let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: info.publicKey)
-        XCTAssertTrue(publicKey.isValidSignature(result.signature, for: message))
+        XCTAssertTrue(publicKey.isValidSignature(result, for: message))
     }
 
     /// CryptoKit signs with its own randomness (hedged), so two signatures of
@@ -120,7 +113,7 @@ final class Ed25519SignerTests: XCTestCase {
 
         for _ in 0..<5 {
             let result = try signer.sign(message, keyID: 1)
-            XCTAssertTrue(Ed25519Verification.isValid(signature: result.signature, message: message, publicKey: info.publicKey))
+            XCTAssertTrue(Ed25519Verification.isValid(signature: result, message: message, publicKey: info.publicKey))
         }
     }
 
@@ -130,46 +123,46 @@ final class Ed25519SignerTests: XCTestCase {
         let two = try signer.generateKey(keyID: 2)
         let result = try signer.sign(Data("a".utf8), keyID: 1)
 
-        XCTAssertFalse(Ed25519Verification.isValid(signature: result.signature, message: Data("b".utf8), publicKey: one.publicKey))
-        XCTAssertFalse(Ed25519Verification.isValid(signature: result.signature, message: Data("a".utf8), publicKey: two.publicKey))
+        XCTAssertFalse(Ed25519Verification.isValid(signature: result, message: Data("b".utf8), publicKey: one.publicKey))
+        XCTAssertFalse(Ed25519Verification.isValid(signature: result, message: Data("a".utf8), publicKey: two.publicKey))
     }
 
-    func testPayloadLayout() throws {
+    /// The signer returns the raw signature only: no header, key ID or label.
+    func testSignReturnsTheRawSignatureOnly() throws {
         let signer = try makeSigner()
-        _ = try signer.generateKey(keyID: 0x0102_0304)
-        let result = try signer.sign(Data("x".utf8), keyID: 0x0102_0304)
+        let info = try signer.generateKey(keyID: 0x0102_0304)
+        let message = Data("x".utf8)
+        let signature = try signer.sign(message, keyID: 0x0102_0304)
 
-        XCTAssertEqual(result.payload.count, 69)
-        XCTAssertEqual(Array(result.payload.prefix(5)), [0x01, 0x01, 0x02, 0x03, 0x04])
-        XCTAssertEqual(result.payload.suffix(64), result.signature)
+        XCTAssertEqual(signature.count, 64)
+        XCTAssertTrue(Ed25519Verification.isValid(signature: signature, message: message, publicKey: info.publicKey))
+    }
+
+    /// The signer signs the caller's bytes unchanged: a signature over `message`
+    /// does not verify for the message with anything added.
+    func testSignsTheCallerBytesUnchanged() throws {
+        let signer = try makeSigner()
+        let info = try signer.generateKey(keyID: 1)
+        let message = Data([0x01, 0x02, 0x03])
+        let signature = try signer.sign(message, keyID: 1)
+
+        XCTAssertFalse(Ed25519Verification.isValid(signature: signature, message: Data([0x01]) + message, publicKey: info.publicKey))
+        XCTAssertFalse(Ed25519Verification.isValid(signature: signature, message: message + Data([0x00]), publicKey: info.publicKey))
     }
 
     func testEmptyMessageCanBeSigned() throws {
         let signer = try makeSigner()
         _ = try signer.generateKey(keyID: 1)
-        XCTAssertEqual(try signer.sign(Data(), keyID: 1).signature.count, 64)
-    }
-
-    func testSignsASignedMessageBuiltByTheBuilder() throws {
-        let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 3)
-        let message = try SignedMessage.build(
-            SignedMessageConfiguration(
-                label: "test/v1/login", keyID: 3, identifier: Data("user".utf8),
-                challenge: Data([9, 9, 9]), timestamp: Date(timeIntervalSince1970: 1_700_000_000)
-            )
-        )
-        let result = try signer.sign(message, keyID: 3)
-        XCTAssertTrue(Ed25519Verification.isValid(signature: result.signature, message: message, publicKey: info.publicKey))
+        XCTAssertEqual(try signer.sign(Data(), keyID: 1).count, 64)
     }
 
     func testOversizedMessageIsRejected() throws {
         let signer = try makeSigner()
         _ = try signer.generateKey(keyID: 1)
-        XCTAssertThrowsError(try signer.sign(Data(count: SignedMessage.maximumByteCount + 1), keyID: 1)) { error in
+        XCTAssertThrowsError(try signer.sign(Data(count: Ed25519Signer.maximumMessageByteCount + 1), keyID: 1)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .messageTooLarge)
         }
-        XCTAssertNoThrow(try signer.sign(Data(count: SignedMessage.maximumByteCount), keyID: 1))
+        XCTAssertNoThrow(try signer.sign(Data(count: Ed25519Signer.maximumMessageByteCount), keyID: 1))
     }
 
     // MARK: - Failure and key loss
@@ -227,20 +220,13 @@ final class Ed25519SignerTests: XCTestCase {
 
             let result = try signer.sign(message, keyID: 1)
             XCTAssertTrue(
-                Ed25519Verification.isValid(signature: result.signature, message: message, publicKey: publicKey),
+                Ed25519Verification.isValid(signature: result, message: message, publicKey: publicKey),
                 vector.name
             )
             XCTAssertTrue(
                 Ed25519Verification.isValid(signature: Data(hex: vector.signature), message: message, publicKey: publicKey),
                 vector.name
             )
-        }
-    }
-
-    func testPayloadMatchesTheSharedVectors() throws {
-        for vector in try VectorLoader.load("ed25519-v1", as: VectorFile.self).payloads {
-            let result = Ed25519Signature(keyID: vector.keyID, signature: Data(hex: vector.signature))
-            XCTAssertEqual(result.payload, Data(hex: vector.payload), vector.name)
         }
     }
 
