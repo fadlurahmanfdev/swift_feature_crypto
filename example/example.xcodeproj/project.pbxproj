@@ -7,37 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AAF323CC309593830094779B /* CryptoVault.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AAF323993094C2A90094779B /* CryptoVault.framework */; };
-		AAF323CD309593830094779B /* CryptoVault.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = AAF323993094C2A90094779B /* CryptoVault.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AAF324A0309600000094779B /* CryptoVault in Frameworks */ = {isa = PBXBuildFile; productRef = AAF324A1309600000094779B /* CryptoVault */; };
 /* End PBXBuildFile section */
-
-/* Begin PBXContainerItemProxy section */
-		AAF323983094C2A90094779B /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AAF323843094C2970094779B /* CryptoVault.xcodeproj */;
-			proxyType = 2;
-			remoteGlobalIDString = AAF322F13094BF430094779B;
-			remoteInfo = CryptoVault;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		AAF323CE309593830094779B /* Embed Frameworks */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				AAF323CD309593830094779B /* CryptoVault.framework in Embed Frameworks */,
-			);
-			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AAF323313094BFE30094779B /* example.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = example.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AAF323843094C2970094779B /* CryptoVault.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = CryptoVault.xcodeproj; path = ../CryptoVault.xcodeproj; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -53,7 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AAF323CC309593830094779B /* CryptoVault.framework in Frameworks */,
+				AAF324A0309600000094779B /* CryptoVault in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -63,7 +37,6 @@
 		AAF323283094BFE30094779B = {
 			isa = PBXGroup;
 			children = (
-				AAF323843094C2970094779B /* CryptoVault.xcodeproj */,
 				AAF323333094BFE30094779B /* example */,
 				AAF3239A3094C2B10094779B /* Frameworks */,
 				AAF323323094BFE30094779B /* Products */,
@@ -74,14 +47,6 @@
 			isa = PBXGroup;
 			children = (
 				AAF323313094BFE30094779B /* example.app */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		AAF323953094C2A80094779B /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				AAF323993094C2A90094779B /* CryptoVault.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -103,7 +68,6 @@
 				AAF3232D3094BFE30094779B /* Sources */,
 				AAF3232E3094BFE30094779B /* Frameworks */,
 				AAF3232F3094BFE30094779B /* Resources */,
-				AAF323CE309593830094779B /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
@@ -114,6 +78,7 @@
 			);
 			name = example;
 			packageProductDependencies = (
+				AAF324A1309600000094779B /* CryptoVault */,
 			);
 			productName = example;
 			productReference = AAF323313094BFE30094779B /* example.app */;
@@ -143,31 +108,18 @@
 			);
 			mainGroup = AAF323283094BFE30094779B;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AAF324A2309600000094779B /* XCLocalSwiftPackageReference ".." */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AAF323323094BFE30094779B /* Products */;
 			projectDirPath = "";
-			projectReferences = (
-				{
-					ProductGroup = AAF323953094C2A80094779B /* Products */;
-					ProjectRef = AAF323843094C2970094779B /* CryptoVault.xcodeproj */;
-				},
-			);
 			projectRoot = "";
 			targets = (
 				AAF323303094BFE30094779B /* example */,
 			);
 		};
 /* End PBXProject section */
-
-/* Begin PBXReferenceProxy section */
-		AAF323993094C2A90094779B /* CryptoVault.framework */ = {
-			isa = PBXReferenceProxy;
-			fileType = wrapper.framework;
-			path = CryptoVault.framework;
-			remoteRef = AAF323983094C2A90094779B /* PBXContainerItemProxy */;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
-/* End PBXReferenceProxy section */
 
 /* Begin PBXResourcesBuildPhase section */
 		AAF3232F3094BFE30094779B /* Resources */ = {
@@ -244,11 +196,11 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				SDKROOT = macosx;
+				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -302,10 +254,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				SDKROOT = macosx;
+				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -316,23 +268,25 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Y6UD3UGCSB;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.fadlurahmanfdev.crypto-vault.example";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -351,23 +305,25 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Y6UD3UGCSB;
-				ENABLE_APP_SANDBOX = YES;
-				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/../Frameworks",
+					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.fadlurahmanfdev.crypto-vault.example";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -402,6 +358,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AAF324A2309600000094779B /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AAF324A1309600000094779B /* CryptoVault */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CryptoVault;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AAF323293094BFE30094779B /* Project object */;
 }

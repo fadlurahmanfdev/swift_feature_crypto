@@ -7,6 +7,7 @@
 
 enum FeatureType: Hashable {
     case generateSecureEnclaveKey
+    case aesGCMRoundTrip
 }
 
 struct Feature: Hashable, Identifiable {

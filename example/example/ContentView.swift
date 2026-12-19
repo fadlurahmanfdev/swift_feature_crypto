@@ -22,7 +22,13 @@ struct ContentView: View {
             description: "Generate Secure Enclave Key",
             icon: "checkmark.shield",
             code: .generateSecureEnclaveKey
-        )
+        ),
+        Feature(
+            title: "AES-256-GCM round trip",
+            description: "Encrypt and decrypt with a generated key",
+            icon: "lock.rotation",
+            code: .aesGCMRoundTrip
+        ),
     ]
     
     private let cryptoVault = CryptoVault()
@@ -55,22 +61,83 @@ struct ContentView: View {
         switch feature.code {
         case .generateSecureEnclaveKey:
             do {
-//                let privateKey = try cryptoVault.generateSecureEnclaveKey()
-//                try cryptoVault.saveKeyInsideKeyChain(privateKey.dataRepresentation)
-//                
-//                let symmetricKey = cryptoVault.generateDataEncryptionKey()
-//                let encryptedData = try cryptoVault.encrypt(
-//                    plainText: Data("P4ssw0rd".utf8),
-//                    privateKey: privateKey,
-//                    dataEncryptionKey: symmetricKey,
-//                )
-//                print("masuk encrypted data \(encryptedData.base64EncodedString())")
-//                let decryptedData = try cryptoVault.decrypt(
-//                    encryptedData: encryptedData,
-//                    privateKey: privateKey,
-//                )
-            } catch {
+                let serviceIdentifer = "com.example.myapp"
+                let keyIdentifier = "poc-key"
                 
+                var privateKeyData = try cryptoVault.loadKeyFromKeyChain(
+                    keyIdentifier: keyIdentifier,
+                    serviceIdentifier: serviceIdentifer,
+                )
+                
+                var privateKey: SecureEnclave.P256.KeyAgreement.PrivateKey?
+                
+                if (privateKeyData != nil) {
+                    print("masuk private key exist inside keychain")
+                    privateKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(
+                        dataRepresentation: privateKeyData!
+                    )
+                }
+                
+                if privateKeyData == nil {
+                    print("masuk private key not exist inside keychain")
+                    let generatedPrivateKey = try cryptoVault.generateSecureEnclaveKey()
+                    print("masuk successfully generated private key from secure enclave")
+                    try cryptoVault.saveKeyInsideKeyChain(
+                        keyIdentifier: keyIdentifier,
+                        serviceIdentifier: serviceIdentifer,
+                        data: generatedPrivateKey.dataRepresentation,
+                    )
+                    print("masuk successfully save private key data representation to keychain")
+                    privateKey = generatedPrivateKey
+                }
+                
+                result = FeatureResult(
+                    title: feature.title,
+                    description: privateKey == nil
+                        ? "No key available"
+                        : "Secure Enclave key ready"
+                )
+            } catch {
+                result = FeatureResult(title: feature.title, description: "Error: \(error)")
+            }
+
+        case .aesGCMRoundTrip:
+            do {
+                let cipher = AESGCMCipher(label: "example/v1/aes-demo")
+                let key = AESGCMCipher.generateKey()
+                let context = Data("demo-record-1".utf8)
+
+                let payload = try cipher.encrypt(
+                    Data("P4ssw0rd".utf8),
+                    using: key,
+                    keyID: 1,
+                    context: context
+                )
+                let opened = try cipher.decrypt(
+                    payload,
+                    using: key,
+                    expectedKeyID: 1,
+                    context: context
+                )
+
+                // The same payload must not open under a different context.
+                let wrongContextRejected = (try? cipher.decrypt(
+                    payload,
+                    using: key,
+                    expectedKeyID: 1,
+                    context: Data("demo-record-2".utf8)
+                )) == nil
+
+                result = FeatureResult(
+                    title: feature.title,
+                    description: """
+                        Payload: \(payload.count) bytes
+                        Round trip: \(String(data: opened, encoding: .utf8) ?? "?")
+                        Wrong context rejected: \(wrongContextRejected)
+                        """
+                )
+            } catch {
+                result = FeatureResult(title: feature.title, description: "Error: \(error)")
             }
         }
     }
