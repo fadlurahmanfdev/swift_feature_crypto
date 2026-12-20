@@ -6,34 +6,38 @@
 import CryptoKit
 import Foundation
 
-/// AES-256-GCM encryption. It does the cryptography and nothing else.
+/// AES-256-GCM encryption.
 ///
 /// The sealed form is the standard one, the same bytes CryptoKit calls
 /// `combined`:
 ///
 ///     | nonce (12) | ciphertext (n) | tag (16) |
 ///
-/// **What it does for you.**
-/// - A fresh random 96-bit nonce for every message, made by CryptoKit. You
-///   never supply one.
-/// - The `aad` you pass is authenticated exactly as given. Decryption fails if
-///   it differs by one byte.
-/// - Every decryption failure is the same error, with no detail about why.
-///   No partial plaintext is ever returned.
+/// ## What the library does (the flow)
 ///
-/// **What it does not do.** Everything around the sealed bytes is your
-/// contract, not the library's: a version byte, a key ID, a label, what goes
-/// into `aad`, replay and ordering rules. Build them in your own app.
+/// - Makes a fresh random 96-bit nonce for every message. You never supply one.
+/// - Rejects a key that is not 256 bits.
+/// - Authenticates the `aad` you pass exactly as given. Decryption fails if it
+///   differs by one byte.
+/// - Rejects an input shorter than a nonce and a tag before it calls CryptoKit.
+/// - Throws one error for every decryption failure, with no detail about why,
+///   and never returns partial plaintext.
 ///
-/// **Your job, not the library's.**
-/// - **Count messages.** Nonces are random. Rotate the key before about 2^32
-///   messages under one key.
-/// - **One key per purpose.** Never use one key for two jobs.
-/// - **Large data.** Do not encrypt a large file as one message.
-/// - **Store the key.** Keep it in the Keychain or wrap it with a Secure
-///   Enclave key. Never hard-code it or log it.
-/// - **Wipe memory.** `Data` and `SymmetricKey` cannot be zeroed reliably in
-///   Swift. Keep secrets in the narrowest scope.
+/// ## What your app decides (the contract)
+///
+/// The library adds nothing around the sealed bytes. Your app decides:
+/// - the payload layout: a version byte, a key ID, a label.
+/// - the `aad` bytes: a flow label, a record identifier, a message ID. Both
+///   sides must build them byte for byte the same way.
+/// - the replay and ordering rules.
+/// - how many messages one key may seal. Nonces are random, so rotate the key
+///   before about 2^32 messages. The library cannot count them for you.
+/// - one key per purpose, and where the key lives. Keep it in the Keychain or
+///   wrap it with a Secure Enclave key. Never hard-code it or log it.
+/// - how large data is split. Do not encrypt a large file as one message.
+///
+/// Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the
+/// narrowest scope.
 public enum AESGCMCipher {
     static let keyByteCount = 32
     static let nonceByteCount = 12
@@ -51,8 +55,8 @@ public enum AESGCMCipher {
     ///
     /// - Parameters:
     ///   - key: A 256-bit key.
-    ///   - aad: Bytes that are authenticated but not encrypted. The reader
-    ///     must pass the same bytes. May be empty.
+    ///   - aad: Bytes that are authenticated but not encrypted. Your app
+    ///     chooses them. The reader must pass the same bytes. May be empty.
     /// - Throws: `CryptoVaultError.invalidKey` if the key is not 256 bits.
     public static func encrypt(
         _ plaintext: Data,

@@ -58,20 +58,24 @@ struct ContentView: View {
         switch feature.code {
         case .ed25519Sign:
             do {
-                let signer = try Ed25519Signer()
-                let keyID: UInt32 = 1
-                let info = try signer.keyInfo(keyID: keyID) ?? signer.generateKey(keyID: keyID)
+                // The service name and the size limit are this app's own
+                // choices, see AppContract.swift.
+                let signer = try Ed25519Signer(configuration: Ed25519Configuration(
+                    service: AppContract.loginService,
+                    maximumMessageByteCount: AppContract.loginMaximumMessageByteCount
+                ))
+                let info = try signer.keyInfo() ?? signer.generateKey()
 
                 // The message layout and the label are this app's own contract,
                 // see AppContract.swift. The library signs these bytes unchanged.
                 let message = LoginSignedMessage.build(
-                    keyID: keyID,
-                    identifier: Data("user-42".utf8),
-                    challenge: Data("challenge-from-server".utf8),
+                    keyID: AppContract.loginKeyID,
+                    identifier: AppContract.demoIdentifier,
+                    challenge: AppContract.demoChallenge,
                     timestamp: Date()
                 )
-                let signature = try signer.sign(message, keyID: keyID)
-                let payload = LoginSignedMessage.payload(keyID: keyID, signature: signature)
+                let signature = try signer.sign(message)
+                let payload = LoginSignedMessage.payload(keyID: AppContract.loginKeyID, signature: signature)
 
                 result = FeatureResult(
                     title: feature.title,
@@ -89,7 +93,7 @@ struct ContentView: View {
             do {
                 // The envelope (version, key ID, label, aad) is this app's own
                 // contract, see AppContract.swift. The library seals nonce | ciphertext | tag.
-                let envelope = DemoEnvelope(label: "example/v1/aes-demo")
+                let envelope = DemoEnvelope(label: AppContract.demoAESLabel)
                 let key = AESGCMCipher.generateKey()
                 let context = Data("demo-record-1".utf8)
 

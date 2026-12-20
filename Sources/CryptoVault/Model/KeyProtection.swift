@@ -7,7 +7,8 @@ import Foundation
 
 /// How a signing key is protected on this device.
 ///
-/// Send the level to the recipient when you register the public key. It is a
+/// The library reports the level. Whether to send it to the recipient, and
+/// whether to refuse a key at a low level, is your contract. The level is a
 /// claim made by the device, not proof. The recipient needs key attestation
 /// when its policy requires proof.
 public enum KeyProtection: UInt8, Sendable, Equatable {

@@ -25,17 +25,17 @@ public enum CryptoVaultError: Error, Equatable {
 
     // MARK: Shared
 
-    /// A configuration is invalid: for example an empty or oversized service
-    /// name.
+    /// A configuration is invalid: an empty or oversized service name, or a
+    /// message size limit below 1.
     case invalidConfiguration
 
     // MARK: Ed25519
 
-    /// The message is larger than `Ed25519Signer.maximumMessageByteCount`.
+    /// The message is larger than `Ed25519Configuration.maximumMessageByteCount`.
     /// Sign a digest of large data instead of the data.
     case messageTooLarge
 
-    /// A key with this key ID already exists. A key is never overwritten
+    /// This signer's service already holds a key. A key is never overwritten
     /// silently: delete it first, which makes the next key a new enrollment.
     case keyAlreadyExists
 

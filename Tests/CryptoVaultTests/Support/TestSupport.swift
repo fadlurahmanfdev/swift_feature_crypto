@@ -38,22 +38,22 @@ enum VectorLoader {
 /// the signer's logic and the wrap and unwrap code without the Keychain.
 final class InMemorySeedVault: SeedVault, @unchecked Sendable {
     private let lock = NSLock()
-    private var records: [UInt32: StoredKeyRecord] = [:]
-    private var wrappingKeys: [UInt32: SecKey] = [:]
+    private var storedRecord: StoredKeyRecord?
+    private var wrappingKey: SecKey?
     private let hardwareAvailable: Bool
 
     init(hardwareAvailable: Bool = false) {
         self.hardwareAvailable = hardwareAvailable
     }
 
-    func record(for keyID: UInt32) throws -> StoredKeyRecord? {
+    func record() throws -> StoredKeyRecord? {
         lock.lock(); defer { lock.unlock() }
-        return records[keyID]
+        return storedRecord
     }
 
-    func create(seed: Data, publicKey: Data, keyID: UInt32, requireHardware: Bool) throws -> StoredKeyRecord {
+    func create(seed: Data, publicKey: Data, requireHardware: Bool) throws -> StoredKeyRecord {
         lock.lock(); defer { lock.unlock() }
-        guard records[keyID] == nil else { throw CryptoVaultError.keyAlreadyExists }
+        guard storedRecord == nil else { throw CryptoVaultError.keyAlreadyExists }
         guard hardwareAvailable || !requireHardware else { throw CryptoVaultError.hardwareUnavailable }
 
         let key = try SecKeyWrapping.makeKey(tag: nil, hardware: false)
@@ -62,28 +62,28 @@ final class InMemorySeedVault: SeedVault, @unchecked Sendable {
             publicKey: publicKey,
             wrappedSeed: try SecKeyWrapping.wrap(seed, with: key)
         )
-        wrappingKeys[keyID] = key
-        records[keyID] = record
+        wrappingKey = key
+        storedRecord = record
         return record
     }
 
-    func seed(for keyID: UInt32) throws -> Data {
+    func seed() throws -> Data {
         lock.lock(); defer { lock.unlock() }
-        guard let record = records[keyID], let key = wrappingKeys[keyID] else {
+        guard let record = storedRecord, let key = wrappingKey else {
             throw CryptoVaultError.keyUnavailable
         }
         return try SecKeyWrapping.unwrap(record.wrappedSeed, with: key)
     }
 
-    func remove(keyID: UInt32) throws {
+    func remove() throws {
         lock.lock(); defer { lock.unlock() }
-        records[keyID] = nil
-        wrappingKeys[keyID] = nil
+        storedRecord = nil
+        wrappingKey = nil
     }
 
     /// Simulates a lost or invalidated wrapping key (reinstall, restore).
-    func loseWrappingKey(for keyID: UInt32) {
+    func loseWrappingKey() {
         lock.lock(); defer { lock.unlock() }
-        wrappingKeys[keyID] = nil
+        wrappingKey = nil
     }
 }

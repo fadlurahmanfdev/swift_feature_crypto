@@ -6,13 +6,14 @@
 import Foundation
 import Security
 
-/// Stores each record as a Keychain generic password item (this device only,
-/// unlocked only, never synced), and each wrapping key as a Keychain key.
+/// Stores the record as a Keychain generic password item (this device only,
+/// unlocked only, never synced), and the wrapping key as a Keychain key. The
+/// service name is the only thing that tells two keys apart.
 struct KeychainSeedVault: SeedVault {
     let service: String
 
-    func record(for keyID: UInt32) throws -> StoredKeyRecord? {
-        var query = baseQuery(for: keyID)
+    func record() throws -> StoredKeyRecord? {
+        var query = baseQuery()
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -31,14 +32,13 @@ struct KeychainSeedVault: SeedVault {
     func create(
         seed: Data,
         publicKey: Data,
-        keyID: UInt32,
         requireHardware: Bool
     ) throws -> StoredKeyRecord {
-        guard try record(for: keyID) == nil else {
+        guard try record() == nil else {
             throw CryptoVaultError.keyAlreadyExists
         }
 
-        let tag = wrappingKeyTag(for: keyID)
+        let tag = wrappingKeyTag
         try SecKeyWrapping.deleteKey(tag: tag)  // an orphan from an earlier failure
 
         let wrappingKey: SecKey
@@ -64,7 +64,7 @@ struct KeychainSeedVault: SeedVault {
                 protection: protection, publicKey: publicKey, wrappedSeed: wrapped
             )
 
-            var attributes = baseQuery(for: keyID)
+            var attributes = baseQuery()
             attributes[kSecValueData as String] = record.encoded
             attributes[kSecAttrAccessible as String] =
                 kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -78,36 +78,36 @@ struct KeychainSeedVault: SeedVault {
         }
     }
 
-    func seed(for keyID: UInt32) throws -> Data {
-        guard let record = try record(for: keyID),
-              let wrappingKey = try SecKeyWrapping.loadKey(tag: wrappingKeyTag(for: keyID))
+    func seed() throws -> Data {
+        guard let record = try record(),
+              let wrappingKey = try SecKeyWrapping.loadKey(tag: wrappingKeyTag)
         else {
             throw CryptoVaultError.keyUnavailable
         }
         return try SecKeyWrapping.unwrap(record.wrappedSeed, with: wrappingKey)
     }
 
-    func remove(keyID: UInt32) throws {
-        let status = SecItemDelete(baseQuery(for: keyID) as CFDictionary)
+    func remove() throws {
+        let status = SecItemDelete(baseQuery() as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw CryptoVaultError.storageFailed
         }
-        try SecKeyWrapping.deleteKey(tag: wrappingKeyTag(for: keyID))
+        try SecKeyWrapping.deleteKey(tag: wrappingKeyTag)
     }
 
     // MARK: - Names
 
-    private func baseQuery(for keyID: UInt32) -> [String: Any] {
+    private func baseQuery() -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: "ed25519.\(keyID)",
+            kSecAttrAccount as String: "ed25519",
             kSecAttrSynchronizable as String: false,
             kSecUseDataProtectionKeychain as String: true,
         ]
     }
 
-    private func wrappingKeyTag(for keyID: UInt32) -> Data {
-        Data("\(service).ed25519.\(keyID).wrap".utf8)
+    private var wrappingKeyTag: Data {
+        Data("\(service).ed25519.wrap".utf8)
     }
 }

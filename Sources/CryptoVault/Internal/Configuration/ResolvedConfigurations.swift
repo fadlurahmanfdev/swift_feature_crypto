@@ -13,13 +13,17 @@ struct ResolvedEd25519Configuration: Sendable, Equatable {
 
     let service: String
     let requireHardware: Bool
+    let maximumMessageByteCount: Int
 
     init(_ configuration: Ed25519Configuration) throws {
         let byteCount = configuration.service.utf8.count
-        guard (1...Self.maximumServiceByteCount).contains(byteCount) else {
+        guard (1...Self.maximumServiceByteCount).contains(byteCount),
+              configuration.maximumMessageByteCount >= 1
+        else {
             throw CryptoVaultError.invalidConfiguration
         }
         self.service = configuration.service
         self.requireHardware = configuration.requireHardware
+        self.maximumMessageByteCount = configuration.maximumMessageByteCount
     }
 }

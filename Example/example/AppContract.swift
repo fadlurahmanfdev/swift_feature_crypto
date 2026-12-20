@@ -7,10 +7,41 @@
 //  bytes it is given. Your app defines its own labels, IDs and layouts, and
 //  both sides of your protocol must build them byte for byte the same way.
 //
+//  The library owns the flow: key size, nonce, strict checks, key storage.
+//  This app owns everything else, so another app can choose differently.
+//
 
 import CryptoKit
 import CryptoVault
 import Foundation
+
+// MARK: - Decisions this app made
+
+/// The values this app picked. Another app can pick others: the library takes
+/// each of them as a parameter and does not care which.
+enum AppContract {
+    /// Names the login key in the Keychain. One service, one key. The library
+    /// has no key ID, so a rotation would use a new service name.
+    static let loginService = "com.example.login-key"
+
+    /// The key ID that goes into the signed message and the payload. Four
+    /// bytes is this app's choice. The recipient looks the public key up by it.
+    static let loginKeyID: UInt32 = 1
+
+    /// The largest message this app signs. The library enforces it.
+    static let loginMaximumMessageByteCount = 4_096
+
+    /// How far the timestamp in a signed message may be from the server clock.
+    /// The server enforces it, the library knows nothing about it.
+    static let loginFreshnessWindow: TimeInterval = 120
+
+    /// The identifier and the challenge a real app takes from its server.
+    static let demoIdentifier = Data("user-42".utf8)
+    static let demoChallenge = Data("challenge-from-server".utf8)
+
+    /// The label of the AES demo flow.
+    static let demoAESLabel = "example/v1/aes-demo"
+}
 
 // MARK: - Signed message (for Ed25519Signer)
 

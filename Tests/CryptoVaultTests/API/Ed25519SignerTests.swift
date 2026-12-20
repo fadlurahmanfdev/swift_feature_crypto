@@ -14,10 +14,15 @@ final class Ed25519SignerTests: XCTestCase {
 
     private func makeSigner(
         vault: InMemorySeedVault = InMemorySeedVault(),
-        requireHardware: Bool = false
+        requireHardware: Bool = false,
+        maximumMessageByteCount: Int = Ed25519Configuration.defaultMaximumMessageByteCount
     ) throws -> Ed25519Signer {
         try Ed25519Signer(
-            configuration: Ed25519Configuration(service: "test", requireHardware: requireHardware),
+            configuration: Ed25519Configuration(
+                service: "test",
+                requireHardware: requireHardware,
+                maximumMessageByteCount: maximumMessageByteCount
+            ),
             vault: vault
         )
     }
@@ -26,63 +31,68 @@ final class Ed25519SignerTests: XCTestCase {
 
     func testGenerateKeyReturnsPublicFacts() throws {
         let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 7)
+        let info = try signer.generateKey()
 
-        XCTAssertEqual(info.keyID, 7)
         XCTAssertEqual(info.publicKey.count, 32)
         XCTAssertEqual(info.protection, .software)
-        XCTAssertEqual(try signer.keyInfo(keyID: 7), info)
+        XCTAssertEqual(try signer.keyInfo(), info)
     }
 
-    func testKeysAreIndependentAndRandom() throws {
-        let signer = try makeSigner()
-        let a = try signer.generateKey(keyID: 1)
-        let b = try signer.generateKey(keyID: 2)
+    /// One signer holds one key. Another service (another vault) is another key.
+    func testSignersWithDifferentServicesHoldIndependentKeys() throws {
+        let a = try makeSigner().generateKey()
+        let b = try makeSigner().generateKey()
         XCTAssertNotEqual(a.publicKey, b.publicKey)
     }
 
     func testAKeyIsNeverOverwritten() throws {
         let signer = try makeSigner()
-        let first = try signer.generateKey(keyID: 1)
+        let first = try signer.generateKey()
 
-        XCTAssertThrowsError(try signer.generateKey(keyID: 1)) { error in
+        XCTAssertThrowsError(try signer.generateKey()) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyAlreadyExists)
         }
-        XCTAssertEqual(try signer.keyInfo(keyID: 1), first)
+        XCTAssertEqual(try signer.keyInfo(), first)
     }
 
     func testKeyInfoOfAMissingKeyIsNil() throws {
-        XCTAssertNil(try makeSigner().keyInfo(keyID: 99))
+        XCTAssertNil(try makeSigner().keyInfo())
     }
 
     func testDeleteKeyIsIdempotentAndMakesANewEnrollmentPossible() throws {
         let signer = try makeSigner()
-        let first = try signer.generateKey(keyID: 1)
+        let first = try signer.generateKey()
 
-        try signer.deleteKey(keyID: 1)
-        try signer.deleteKey(keyID: 1)
-        XCTAssertNil(try signer.keyInfo(keyID: 1))
+        try signer.deleteKey()
+        try signer.deleteKey()
+        XCTAssertNil(try signer.keyInfo())
 
-        let second = try signer.generateKey(keyID: 1)
+        let second = try signer.generateKey()
         XCTAssertNotEqual(first.publicKey, second.publicKey)
     }
 
     func testHardwareProtectionIsReportedWhenAvailable() throws {
         let signer = try makeSigner(vault: InMemorySeedVault(hardwareAvailable: true))
-        XCTAssertEqual(try signer.generateKey(keyID: 1).protection, .hardwareWrapped)
+        XCTAssertEqual(try signer.generateKey().protection, .hardwareWrapped)
     }
 
     func testRequireHardwareFailsWithoutHardware() throws {
         let signer = try makeSigner(requireHardware: true)
-        XCTAssertThrowsError(try signer.generateKey(keyID: 1)) { error in
+        XCTAssertThrowsError(try signer.generateKey()) { error in
             XCTAssertEqual(error as? CryptoVaultError, .hardwareUnavailable)
         }
-        XCTAssertNil(try signer.keyInfo(keyID: 1))
+        XCTAssertNil(try signer.keyInfo())
     }
 
     func testInvalidConfigurationIsRejectedEarly() {
-        for service in ["", String(repeating: "a", count: 129)] {
-            XCTAssertThrowsError(try Ed25519Signer(configuration: Ed25519Configuration(service: service))) { error in
+        let invalid = [
+            Ed25519Configuration(service: ""),
+            Ed25519Configuration(service: String(repeating: "a", count: 129)),
+            Ed25519Configuration(maximumMessageByteCount: 0),
+            Ed25519Configuration(maximumMessageByteCount: -1),
+        ]
+        for configuration in invalid {
+            XCTAssertThrowsError(try Ed25519Signer(configuration: configuration)) { error in
                 XCTAssertEqual(error as? CryptoVaultError, .invalidConfiguration)
             }
         }
@@ -92,10 +102,10 @@ final class Ed25519SignerTests: XCTestCase {
 
     func testSignatureVerifiesWithTheStrictProfileAndWithCryptoKit() throws {
         let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 5)
+        let info = try signer.generateKey()
         let message = Data("exact bytes".utf8)
 
-        let result = try signer.sign(message, keyID: 5)
+        let result = try signer.sign(message)
 
         XCTAssertEqual(result.count, 64)
         XCTAssertTrue(Ed25519Verification.isValid(signature: result, message: message, publicKey: info.publicKey))
@@ -108,20 +118,20 @@ final class Ed25519SignerTests: XCTestCase {
     /// depend on them being equal.
     func testRepeatedSignaturesAreBothValid() throws {
         let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 1)
+        let info = try signer.generateKey()
         let message = Data("same message".utf8)
 
         for _ in 0..<5 {
-            let result = try signer.sign(message, keyID: 1)
+            let result = try signer.sign(message)
             XCTAssertTrue(Ed25519Verification.isValid(signature: result, message: message, publicKey: info.publicKey))
         }
     }
 
     func testSignatureDoesNotVerifyForAnotherMessageOrKey() throws {
         let signer = try makeSigner()
-        let one = try signer.generateKey(keyID: 1)
-        let two = try signer.generateKey(keyID: 2)
-        let result = try signer.sign(Data("a".utf8), keyID: 1)
+        let one = try signer.generateKey()
+        let two = try makeSigner().generateKey()
+        let result = try signer.sign(Data("a".utf8))
 
         XCTAssertFalse(Ed25519Verification.isValid(signature: result, message: Data("b".utf8), publicKey: one.publicKey))
         XCTAssertFalse(Ed25519Verification.isValid(signature: result, message: Data("a".utf8), publicKey: two.publicKey))
@@ -130,9 +140,9 @@ final class Ed25519SignerTests: XCTestCase {
     /// The signer returns the raw signature only: no header, key ID or label.
     func testSignReturnsTheRawSignatureOnly() throws {
         let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 0x0102_0304)
+        let info = try signer.generateKey()
         let message = Data("x".utf8)
-        let signature = try signer.sign(message, keyID: 0x0102_0304)
+        let signature = try signer.sign(message)
 
         XCTAssertEqual(signature.count, 64)
         XCTAssertTrue(Ed25519Verification.isValid(signature: signature, message: message, publicKey: info.publicKey))
@@ -142,9 +152,9 @@ final class Ed25519SignerTests: XCTestCase {
     /// does not verify for the message with anything added.
     func testSignsTheCallerBytesUnchanged() throws {
         let signer = try makeSigner()
-        let info = try signer.generateKey(keyID: 1)
+        let info = try signer.generateKey()
         let message = Data([0x01, 0x02, 0x03])
-        let signature = try signer.sign(message, keyID: 1)
+        let signature = try signer.sign(message)
 
         XCTAssertFalse(Ed25519Verification.isValid(signature: signature, message: Data([0x01]) + message, publicKey: info.publicKey))
         XCTAssertFalse(Ed25519Verification.isValid(signature: signature, message: message + Data([0x00]), publicKey: info.publicKey))
@@ -152,32 +162,43 @@ final class Ed25519SignerTests: XCTestCase {
 
     func testEmptyMessageCanBeSigned() throws {
         let signer = try makeSigner()
-        _ = try signer.generateKey(keyID: 1)
-        XCTAssertEqual(try signer.sign(Data(), keyID: 1).count, 64)
+        _ = try signer.generateKey()
+        XCTAssertEqual(try signer.sign(Data()).count, 64)
     }
 
-    func testOversizedMessageIsRejected() throws {
+    func testTheDefaultSizeLimitIsEnforcedAtTheBoundary() throws {
+        let limit = Ed25519Configuration.defaultMaximumMessageByteCount
         let signer = try makeSigner()
-        _ = try signer.generateKey(keyID: 1)
-        XCTAssertThrowsError(try signer.sign(Data(count: Ed25519Signer.maximumMessageByteCount + 1), keyID: 1)) { error in
+        _ = try signer.generateKey()
+        XCTAssertThrowsError(try signer.sign(Data(count: limit + 1))) { error in
             XCTAssertEqual(error as? CryptoVaultError, .messageTooLarge)
         }
-        XCTAssertNoThrow(try signer.sign(Data(count: Ed25519Signer.maximumMessageByteCount), keyID: 1))
+        XCTAssertNoThrow(try signer.sign(Data(count: limit)))
+    }
+
+    /// The app sets the limit. The library only enforces it.
+    func testACustomSizeLimitIsEnforcedAtTheBoundary() throws {
+        let signer = try makeSigner(maximumMessageByteCount: 16)
+        _ = try signer.generateKey()
+        XCTAssertThrowsError(try signer.sign(Data(count: 17))) { error in
+            XCTAssertEqual(error as? CryptoVaultError, .messageTooLarge)
+        }
+        XCTAssertNoThrow(try signer.sign(Data(count: 16)))
     }
 
     // MARK: - Failure and key loss
 
     func testSigningWithAnUnknownKeyFails() throws {
-        XCTAssertThrowsError(try makeSigner().sign(Data("x".utf8), keyID: 1)) { error in
+        XCTAssertThrowsError(try makeSigner().sign(Data("x".utf8))) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }
 
     func testSigningAfterDeleteFails() throws {
         let signer = try makeSigner()
-        _ = try signer.generateKey(keyID: 1)
-        try signer.deleteKey(keyID: 1)
-        XCTAssertThrowsError(try signer.sign(Data("x".utf8), keyID: 1)) { error in
+        _ = try signer.generateKey()
+        try signer.deleteKey()
+        XCTAssertThrowsError(try signer.sign(Data("x".utf8))) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }
@@ -186,14 +207,14 @@ final class Ed25519SignerTests: XCTestCase {
     func testALostWrappingKeyMakesTheKeyUnavailable() throws {
         let vault = InMemorySeedVault()
         let signer = try makeSigner(vault: vault)
-        _ = try signer.generateKey(keyID: 1)
+        _ = try signer.generateKey()
 
-        vault.loseWrappingKey(for: 1)
+        vault.loseWrappingKey()
 
-        XCTAssertThrowsError(try signer.sign(Data("x".utf8), keyID: 1)) { error in
+        XCTAssertThrowsError(try signer.sign(Data("x".utf8))) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
-        XCTAssertNotNil(try signer.keyInfo(keyID: 1), "the public facts stay readable so the app can re-register")
+        XCTAssertNotNil(try signer.keyInfo(), "the public facts stay readable so the app can re-register")
     }
 
     // MARK: - Shared vectors
@@ -210,7 +231,6 @@ final class Ed25519SignerTests: XCTestCase {
             _ = try vault.create(
                 seed: Data(hex: vector.seed),
                 publicKey: Data(hex: vector.publicKey),
-                keyID: 1,
                 requireHardware: false
             )
             let signer = try makeSigner(vault: vault)
@@ -218,7 +238,7 @@ final class Ed25519SignerTests: XCTestCase {
             let message = Data(hex: vector.message)
             let publicKey = Data(hex: vector.publicKey)
 
-            let result = try signer.sign(message, keyID: 1)
+            let result = try signer.sign(message)
             XCTAssertTrue(
                 Ed25519Verification.isValid(signature: result, message: message, publicKey: publicKey),
                 vector.name
@@ -235,10 +255,9 @@ final class Ed25519SignerTests: XCTestCase {
         _ = try vault.create(
             seed: Data(repeating: 1, count: 32),
             publicKey: Data(repeating: 2, count: 32),
-            keyID: 1,
             requireHardware: false
         )
-        XCTAssertThrowsError(try makeSigner(vault: vault).sign(Data("x".utf8), keyID: 1)) { error in
+        XCTAssertThrowsError(try makeSigner(vault: vault).sign(Data("x".utf8))) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }

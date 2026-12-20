@@ -1,13 +1,26 @@
 # ``CryptoVault``
 
-<!--@START_MENU_TOKEN@-->Summary<!--@END_MENU_TOKEN@-->
+AES-256-GCM encryption and Ed25519 signing for iOS and macOS, built on CryptoKit.
 
 ## Overview
 
-<!--@START_MENU_TOKEN@-->Text<!--@END_MENU_TOKEN@-->
+CryptoVault splits the work in two. The library owns the flow: key size, nonce, strict checks, key storage and one uniform error. Your app owns the contract: labels, key IDs, payload layouts, size limits and replay rules. Each app can choose its own contract, and the flow stays the same.
+
+The library encrypts and signs the bytes you give it, unchanged. The example app (`Example/example/AppContract.swift`) shows one way to build a contract.
 
 ## Topics
 
-### <!--@START_MENU_TOKEN@-->Group<!--@END_MENU_TOKEN@-->
+### Encryption
 
-- <!--@START_MENU_TOKEN@-->``Symbol``<!--@END_MENU_TOKEN@-->
+- ``AESGCMCipher``
+
+### Signing
+
+- ``Ed25519Signer``
+- ``Ed25519Configuration``
+- ``Ed25519KeyInfo``
+- ``KeyProtection``
+
+### Errors
+
+- ``CryptoVaultError``
