@@ -12,11 +12,11 @@ For every value, key or rule, ask in this order:
 
 The test is what the algorithm needs to finish its process. A value it cannot run without belongs to the library, or the library takes it as a parameter. A value it does not need is the app's contract, and each app may choose it differently.
 
-An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as `DemoEnvelope` in `Example/example/AppContract.swift` does.
+An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as `DemoEnvelope` in `Example/example/Shared/DemoEnvelope.swift` does.
 
-A second example. Wrapping an AES key with a Secure Enclave key needs a wrapping key, a wrap call, an unwrap call and a place for bytes. The library offers each as its own type: `WrappingKey`, `KeyWrapper`, `KeychainDataStore`. The order (generate the AES key, wrap it, save it, load it, unwrap it), the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESKeyVaultFlow` in `Example/example/WrappedKeyContract.swift` does. No type or function in `Sources/` may generate, wrap and save in one call.
+A second example. Wrapping an AES key with a Secure Enclave key needs a wrapping key, a wrap call, an unwrap call and a place for bytes. The library offers each as its own type: `WrappingKey`, `KeyWrapper`, `KeychainDataStore`. The order (generate the AES key, wrap it, save it, load it, unwrap it), the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESKeyVaultFlow` in `Example/example/KeyCustody/WrappedKeyContract.swift` does. No type or function in `Sources/` may generate, wrap and save in one call.
 
-A contract value never gets a default, a builder or a constant in `Sources/`. It lives in `Example/example/AppContract.swift` or `ECDHContract.swift`, where the example shows it and prints it.
+A contract value never gets a default, a builder or a constant in `Sources/`. It lives in `Example/example/AES/AESContract.swift` or `ECDH/ECDHContract.swift`, where the example shows it and prints it.
 
 When the library needs a value whose content is the app's choice (AES `aad`, HKDF `salt` and `info`, the bytes to sign), it takes the bytes as a parameter and passes them through unchanged.
 
@@ -37,7 +37,7 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 
 | Layer | Types | Owns |
 |-------|-------|------|
-| App (the Example only) | `AppContract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
+| App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
 | Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
 | Key custody | `WrappingKey`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |

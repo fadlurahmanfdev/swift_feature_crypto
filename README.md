@@ -11,9 +11,9 @@ The library and your app each own one half.
 - **The flow is the library's.** Key size, nonce, strict checks, key storage and a uniform error are the same in every app, so the library does them.
 - **The contract is your app's.** Labels, key IDs, identifiers, message layouts, payload formats, size limits, freshness windows and replay rules can differ from app to app. The library takes them as parameters and never picks them for you. It signs and seals the bytes you give it, unchanged.
 
-A value belongs to the library only when the algorithm needs it. CryptoKit's Ed25519, ECDSA and AES-GCM take no key ID, so the library has none. The encodings of an ECDSA signature and public key are your contract, so the library takes them as required parameters with no default. `Example/example/AppContract.swift` shows one app's contract.
+A value belongs to the library only when the algorithm needs it. CryptoKit's Ed25519, ECDSA and AES-GCM take no key ID, so the library has none. The encodings of an ECDSA signature and public key are your contract, so the library takes them as required parameters with no default. `Example/example/AES/AESContract.swift` and `Shared/DemoEnvelope.swift` show one app's contract.
 
-The same split covers key storage. The library gives separate building blocks (create a wrapping key, wrap, unwrap, save bytes, load bytes). The order of those steps is a flow, and a flow belongs to your app, so the library never chains them. `Example/example/WrappedKeyContract.swift` shows one app's flow.
+The same split covers key storage. The library gives separate building blocks (create a wrapping key, wrap, unwrap, save bytes, load bytes). The order of those steps is a flow, and a flow belongs to your app, so the library never chains them. `Example/example/KeyCustody/WrappedKeyContract.swift` shows one app's flow.
 
 ### Layers
 
@@ -21,7 +21,7 @@ Each layer uses only the layers below it.
 
 | Layer | Types | Owns |
 |-------|-------|------|
-| App | Your code, `Example/example/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
+| App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
 | Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
 | Key custody | `WrappingKey`, `KeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
@@ -129,7 +129,7 @@ What your app decides:
 - Where the verifying party gets the public key. Never take it from the message it protects.
 - Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
 
-`Example/example/ECDSAContract.swift` shows one app's contract, and `ECDSADemo.swift` runs enrollment, login and a role swap with the library, with a log line for each step.
+`Example/example/ECDSA/ECDSAContract.swift` shows one app's contract, and `ECDSADemo.swift` runs enrollment, login and a role swap with the library, with a log line for each step.
 
 ## RSA key wrapping and signing
 
@@ -186,7 +186,7 @@ What your app decides:
 
 `generateKey` takes up to a few seconds on a phone, so call it once, off the main thread. RSA has no forward secrecy: a later leak of the private key opens every wrapped key that was recorded.
 
-`Example/example/RSAContract.swift` shows one app's contract, and `RSADemo.swift` runs both parties with a log line for each step.
+`Example/example/RSA/RSAContract.swift` shows one app's contract, and `RSADemo.swift` runs both parties with a log line for each step.
 
 ## X25519 key agreement
 
@@ -220,7 +220,7 @@ What your app decides:
 - The payload around the sealed bytes, and how many messages one derived key may seal.
 - Keeping the `X25519KeyPair` in memory until the exchange finishes, when it has two steps. A pair cannot be stored, so a restart ends the exchange.
 
-`Example/example/ECDHContract.swift` shows one app's contract, and `ECDHDemo.swift` runs both roles with the library.
+`Example/example/ECDH/ECDHContract.swift` shows one app's contract, and `ECDHDemo.swift` runs both roles with the library.
 
 ## Protecting keys with the Secure Enclave
 
@@ -278,7 +278,7 @@ What your app decides:
 - What to do after `keyUnavailable`. The key is unrecoverable, so create a new wrapping key and a new AES key, and fetch the data again from its source.
 - How a wrapped key is tied to a record. The algorithm takes no context bytes. Tie it through the account name, or put the wrapped bytes inside your own authenticated envelope.
 
-`Example/example/WrappedKeyContract.swift` shows one app's flow and `WrappedKeyDemo.swift` runs it with a log line for each step.
+`Example/example/KeyCustody/WrappedKeyContract.swift` shows one app's flow and `WrappedKeyDemo.swift` runs it with a log line for each step.
 
 ## Limits (your job, not the library's)
 

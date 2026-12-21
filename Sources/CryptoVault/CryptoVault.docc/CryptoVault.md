@@ -6,7 +6,7 @@ AES-256-GCM encryption, Ed25519, ECDSA P-256 and RSA signing, RSA key wrapping, 
 
 CryptoVault splits the work in two. The library owns the flow: key size, nonce, strict checks, key storage and one uniform error. Your app owns the contract: labels, key IDs, payload layouts, size limits and replay rules. Each app can choose its own contract, and the flow stays the same.
 
-The library encrypts and signs the bytes you give it, unchanged. The example app (`Example/example/AppContract.swift`) shows one way to build a contract.
+The library encrypts and signs the bytes you give it, unchanged. The example app (`Example/example/AES/AESContract.swift`) shows one way to build a contract.
 
 ## Topics
 
