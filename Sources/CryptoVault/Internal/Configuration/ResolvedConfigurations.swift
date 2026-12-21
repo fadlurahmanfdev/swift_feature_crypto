@@ -53,7 +53,7 @@ struct ResolvedWrappingKeyConfiguration: Sendable, Equatable {
     let requireHardware: Bool
     let userAuthentication: UserAuthentication
 
-    init(_ configuration: WrappingKeyConfiguration) throws {
+    init(_ configuration: CryptoVaultP256Configuration) throws {
         let byteCount = configuration.service.utf8.count
         guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount) else {
             throw CryptoVaultError.invalidConfiguration

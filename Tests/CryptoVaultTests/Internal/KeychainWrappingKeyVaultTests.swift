@@ -29,7 +29,7 @@ final class KeychainWrappingKeyEndToEndTests: XCTestCase {
     }
 
     func testWrappingKeyEndToEndWithTheKeychain() throws {
-        let key = try WrappingKey(configuration: WrappingKeyConfiguration(
+        let key = try CryptoVaultP256(configuration: CryptoVaultP256Configuration(
             service: service, requireHardware: false, userAuthentication: .none
         ))
         let info = try key.generateKey()
@@ -37,7 +37,7 @@ final class KeychainWrappingKeyEndToEndTests: XCTestCase {
         XCTAssertEqual(try key.keyInfo(), info, "protection reads back from the key")
 
         let secret = Data(repeating: 4, count: 32)
-        XCTAssertEqual(try key.unwrap(try key.wrap(secret)), secret)
+        XCTAssertEqual(try key.decrypt(try key.encrypt(secret)), secret)
         XCTAssertThrowsError(try key.generateKey()) { XCTAssertEqual($0 as? CryptoVaultError, .keyAlreadyExists) }
 
         try key.deleteKey()

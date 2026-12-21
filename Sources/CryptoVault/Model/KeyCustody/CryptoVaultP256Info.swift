@@ -1,19 +1,19 @@
 //
-//  WrappingKeyInfo.swift
+//  CryptoVaultP256Info.swift
 //  CryptoVault
 //
 
 import Foundation
 
-/// The public facts about a wrapping key. The private key is never part of
+/// The public facts about an encryption key. The private key is never part of
 /// this type.
-public struct WrappingKeyInfo: Sendable, Equatable {
+public struct CryptoVaultP256Info: Sendable, Equatable {
     /// The P-256 public key in SEC 1 uncompressed form (65 bytes, first byte
-    /// `0x04`). Any party that holds it can wrap a secret with `KeyWrapper`.
+    /// `0x04`). Any party that holds it can encrypt a secret with `P256Encryptor`.
     public let publicKey: Data
 
-    /// How the wrapping key is protected on this device: `.hardware` when it
-    /// lives in the Secure Enclave, `.software` otherwise. A secret wrapped by
+    /// How the key is protected on this device: `.hardware` when it
+    /// lives in the Secure Enclave, `.software` otherwise. A secret encrypted to
     /// a `.hardware` key is protected at rest by the chip.
     public let protection: KeyProtection
 
@@ -22,7 +22,7 @@ public struct WrappingKeyInfo: Sendable, Equatable {
         self.protection = protection
     }
 
-    /// The level to record for a secret this key wraps.
+    /// The level to record for a secret this key protects.
     var wrappedSecretProtection: KeyProtection {
         protection == .hardware ? .hardwareWrapped : .software
     }

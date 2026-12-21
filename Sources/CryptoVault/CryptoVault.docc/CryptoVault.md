@@ -16,11 +16,13 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 
 ### Key protection
 
-- ``WrappingKey``
-- ``WrappingKeyConfiguration``
-- ``WrappingKeyInfo``
+- ``CryptoVaultP256``
+- ``CryptoVaultP256Configuration``
+- ``CryptoVaultP256Info``
 - ``UserAuthentication``
-- ``KeyWrapper``
+- ``P256Encryptor``
+- ``SecureEnclaveKeyStore``
+- ``SecureEnclaveKeyStoreConfiguration``
 - ``SecureDataStore``
 - ``KeychainDataStore``
 - ``DataAccessibility``

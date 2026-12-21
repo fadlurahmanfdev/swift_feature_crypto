@@ -16,8 +16,9 @@ import Security
 /// - Throws one error per cause of the Keychain: `keyAlreadyExists`,
 ///   `storageFailed`.
 ///
-/// It does not encrypt. Save a secret only after you wrapped it, for example
-/// with `WrappingKey`. The library does not chain those two steps for you.
+/// It does not encrypt. Save a secret only after you encrypted it, for
+/// example with `CryptoVaultP256`, or use `SecureEnclaveKeyStore`, which does
+/// both.
 ///
 /// ## What your app decides (the contract)
 ///

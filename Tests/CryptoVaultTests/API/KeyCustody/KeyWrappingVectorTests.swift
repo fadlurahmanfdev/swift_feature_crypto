@@ -46,7 +46,7 @@ final class KeyWrappingVectorTests: XCTestCase {
         for vector in try VectorLoader.load("key-wrapping-v1", as: VectorFile.self).unwrap {
             let key = try privateKey(vector.privateKey)
             let secret = Data(hex: vector.secret)
-            let wrapped = try KeyWrapper.wrap(secret, publicKey: Data(hex: vector.publicKey))
+            let wrapped = try P256Encryptor.encrypt(secret, publicKey: Data(hex: vector.publicKey))
             XCTAssertEqual(try SecKeyWrapping.unwrap(wrapped, with: key), secret, vector.name)
         }
     }

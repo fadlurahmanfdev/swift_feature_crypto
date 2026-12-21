@@ -1,16 +1,16 @@
 //
-//  WrappingKeyConfiguration.swift
+//  CryptoVaultP256Configuration.swift
 //  CryptoVault
 //
 
 import Foundation
 
-/// Options for `WrappingKey`. Your app supplies every value, because each one
+/// Options for `CryptoVaultP256`. Your app supplies every value, because each one
 /// is policy the algorithm does not need. There are no defaults.
-public struct WrappingKeyConfiguration: Sendable, Equatable {
-    /// The name of the key this `WrappingKey` holds, and the Keychain service
+public struct CryptoVaultP256Configuration: Sendable, Equatable {
+    /// The name of the key this `CryptoVaultP256` holds, and the Keychain service
     /// that finds it. One service holds one key. To hold more than one key, or
-    /// to rotate, create a `WrappingKey` with another service. It must not be
+    /// to rotate, create a `CryptoVaultP256` with another service. It must not be
     /// empty and must not exceed 128 bytes.
     public let service: String
 

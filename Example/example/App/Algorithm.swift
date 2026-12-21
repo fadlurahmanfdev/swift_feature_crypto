@@ -48,10 +48,10 @@ extension Algorithm {
                     run: { try AESDemo.software() }
                 ),
                 Demo(
-                    title: "Key wrapped by the enclave",
-                    description: "Wrap the AES key with a P-256 key, save it in the Keychain, load and unwrap it",
+                    title: "Key encrypted by the enclave",
+                    description: "Save the AES key in the Keychain, encrypted to a P-256 enclave key, load and use it",
                     mode: .secureEnclave,
-                    run: { try WrappedKeyDemo.run() }
+                    run: { try AESDemo.secureEnclave() }
                 ),
             ]
         ),

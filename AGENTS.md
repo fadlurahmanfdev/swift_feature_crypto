@@ -12,9 +12,9 @@ For every value, key or rule, ask in this order:
 
 The test is what the algorithm needs to finish its process. A value it cannot run without belongs to the library, or the library takes it as a parameter. A value it does not need is the app's contract, and each app may choose it differently.
 
-An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as `DemoEnvelope` in `Example/example/Shared/DemoEnvelope.swift` does.
+An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as an app contract does in `Example/example/AES/AESContract.swift`.
 
-A second example. Wrapping an AES key with a Secure Enclave key needs a wrapping key, a wrap call, an unwrap call and a place for bytes. The library offers each as its own type: `WrappingKey`, `KeyWrapper`, `KeychainDataStore`. The order (generate the AES key, wrap it, save it, load it, unwrap it), the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESKeyVaultFlow` in `Example/example/KeyCustody/WrappedKeyContract.swift` does. No type or function in `Sources/` may generate, wrap and save in one call.
+A second example. Protecting a secret with a Secure Enclave key needs an enclave key, an encrypt call, a decrypt call and a place for bytes. The library offers each as its own type (`CryptoVaultP256`, `P256Encryptor`, `KeychainDataStore`) and `SecureEnclaveKeyStore` composes them for opaque bytes: it creates the enclave key, encrypts, saves, loads and decrypts. It takes the secret as `Data` and never generates it, so the key of any algorithm fits. Making the secret, the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESDemo` in `Example/example/AES/AESDemo.swift` does. No type or function in `Sources/` may generate a secret, encrypt it and save it in one call.
 
 A contract value never gets a default, a builder or a constant in `Sources/`. It lives in `Example/example/AES/AESContract.swift` or `ECDH/ECDHContract.swift`, where the example shows it and prints it.
 
@@ -37,17 +37,17 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 
 | Layer | Types | Owns |
 |-------|-------|------|
-| App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
-| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
-| Key custody | `WrappingKey`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
-| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |
+| App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey`, `SecureEnclaveKeyStore` | The scheme's flow and the life of one key |
+| Key custody | `CryptoVaultP256`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `P256Encryptor` | The algorithm, strict checks, one uniform error |
 
 Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/RSASigner.swift`. A new scheme adds its own folder. Types shared by several schemes (`KeyProtection`, `UserAuthentication`, `DataAccessibility`) stay at the root of `Model/`, and `Internal/` stays flat.
 
 ## SOLID in this package
 
-- Single responsibility: a type does one job. `WrappingKey` protects bytes, `KeychainDataStore` keeps bytes, `AESGCMCipher` encrypts. A vault that signs, wraps and stores is three types.
-- Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `WrappingKey`, `KeychainDataStore` or another scheme.
+- Single responsibility: a type does one job. `CryptoVaultP256` protects bytes, `KeychainDataStore` keeps bytes, `AESGCMCipher` encrypts. A vault that signs, wraps and stores is three types.
+- Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `CryptoVaultP256`, `KeychainDataStore` or another scheme.
 - Liskov: every `SecureDataStore` passes `SecureDataStoreConformance` (no overwrite, a missing account is `nil`, delete is idempotent, services are isolated). Add the conformance test to every new store.
 - Interface segregation: protocols stay small (`SecureDataStore` has three methods). A signer never sees the wrap API, and a store never sees keys.
 - Dependency inversion: a public type that needs the Keychain or the Secure Enclave takes it as an internal protocol (`SeedVault`, `ECDSAKeyStore`, `WrappingKeyVault`) through an internal `init(configuration:vault:)`. Unit tests inject an in-memory double and run without a device.
@@ -60,7 +60,7 @@ Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault
 - Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`, `<service>.rsa-signing.wrap`, `<service>.rsa-unwrapping.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` and `StoredRSAKeyRecordTests.testTheWrappingKeyTagsAreFixed` pin them.
 - Keychain items stay on this device and never sync. The library offers no weaker level.
 - A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.
-- Every wrapping call has its other half public: `KeyWrapper.wrap` for any party with the public key, `WrappingKey.unwrap` for the holder of the private key.
+- Every wrapping call has its other half public: `P256Encryptor.wrap` for any party with the public key, `CryptoVaultP256.unwrap` for the holder of the private key.
 
 ## Conventions
 

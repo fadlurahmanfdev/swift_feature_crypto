@@ -3,18 +3,18 @@ import XCTest
 
 @testable import CryptoVault
 
-final class WrappingKeyTests: XCTestCase {
+final class CryptoVaultP256Tests: XCTestCase {
     private func configuration(
         requireHardware: Bool = false, authentication: UserAuthentication = .none
-    ) -> WrappingKeyConfiguration {
-        WrappingKeyConfiguration(
+    ) -> CryptoVaultP256Configuration {
+        CryptoVaultP256Configuration(
             service: "com.example.wrap", requireHardware: requireHardware, userAuthentication: authentication
         )
     }
 
     private func makeKey(hardware: Bool = false, requireHardware: Bool = false,
-                         authentication: UserAuthentication = .none) throws -> WrappingKey {
-        try WrappingKey(
+                         authentication: UserAuthentication = .none) throws -> CryptoVaultP256 {
+        try CryptoVaultP256(
             configuration: configuration(requireHardware: requireHardware, authentication: authentication),
             vault: InMemoryWrappingKeyVault(hardwareAvailable: hardware)
         )
@@ -29,9 +29,9 @@ final class WrappingKeyTests: XCTestCase {
 
         for size in [0, 1, 32, 4_096] {
             let secret = Data((0..<size).map { UInt8(truncatingIfNeeded: $0) })
-            let wrapped = try key.wrap(secret)
+            let wrapped = try key.encrypt(secret)
             XCTAssertEqual(wrapped.count, 65 + size + 16, "ephemeral key, ciphertext, tag")
-            XCTAssertEqual(try key.unwrap(wrapped), secret)
+            XCTAssertEqual(try key.decrypt(wrapped), secret)
         }
     }
 
@@ -40,8 +40,8 @@ final class WrappingKeyTests: XCTestCase {
         _ = try key.generateKey()
         let aes = AESGCMCipher.generateKey()
 
-        let wrapped = try key.wrap(aes)
-        let restored = try key.unwrapSymmetricKey(wrapped)
+        let wrapped = try key.encrypt(aes.withUnsafeBytes { Data($0) })
+        let restored = SymmetricKey(data: try key.decrypt(wrapped))
 
         let sealed = try AESGCMCipher.encrypt(Data("hello".utf8), using: aes)
         XCTAssertEqual(try AESGCMCipher.decrypt(sealed, using: restored), Data("hello".utf8))
@@ -51,29 +51,29 @@ final class WrappingKeyTests: XCTestCase {
         let key = try makeKey()
         _ = try key.generateKey()
         let secret = Data(repeating: 7, count: 32)
-        XCTAssertNotEqual(try key.wrap(secret), try key.wrap(secret))
+        XCTAssertNotEqual(try key.encrypt(secret), try key.encrypt(secret))
     }
 
     func testAnotherKeyCannotUnwrap() throws {
         let a = try makeKey(), b = try makeKey()
         _ = try a.generateKey(); _ = try b.generateKey()
-        let wrapped = try a.wrap(Data(repeating: 1, count: 32))
-        XCTAssertThrowsError(try b.unwrap(wrapped)) { XCTAssertEqual($0 as? CryptoVaultError, .keyUnavailable) }
+        let wrapped = try a.encrypt(Data(repeating: 1, count: 32))
+        XCTAssertThrowsError(try b.decrypt(wrapped)) { XCTAssertEqual($0 as? CryptoVaultError, .keyUnavailable) }
     }
 
     func testChangedTruncatedAndEmptyInputsAreRejected() throws {
         let key = try makeKey()
         _ = try key.generateKey()
-        let wrapped = try key.wrap(Data(repeating: 1, count: 32))
+        let wrapped = try key.encrypt(Data(repeating: 1, count: 32))
 
         for index in [0, 40, wrapped.count - 1] {
             var changed = wrapped
             changed[index] ^= 0x01
-            XCTAssertThrowsError(try key.unwrap(changed), "byte \(index)")
+            XCTAssertThrowsError(try key.decrypt(changed), "byte \(index)")
         }
-        XCTAssertThrowsError(try key.unwrap(wrapped.dropLast()))
-        XCTAssertThrowsError(try key.unwrap(wrapped.prefix(64)))
-        XCTAssertThrowsError(try key.unwrap(Data()))
+        XCTAssertThrowsError(try key.decrypt(wrapped.dropLast()))
+        XCTAssertThrowsError(try key.decrypt(wrapped.prefix(64)))
+        XCTAssertThrowsError(try key.decrypt(Data()))
     }
 
     func testNoOverwriteAndDelete() throws {
@@ -81,12 +81,12 @@ final class WrappingKeyTests: XCTestCase {
         _ = try key.generateKey()
         XCTAssertThrowsError(try key.generateKey()) { XCTAssertEqual($0 as? CryptoVaultError, .keyAlreadyExists) }
 
-        let wrapped = try key.wrap(Data(repeating: 1, count: 32))
+        let wrapped = try key.encrypt(Data(repeating: 1, count: 32))
         try key.deleteKey()
         XCTAssertNil(try key.keyInfo())
         XCTAssertNoThrow(try key.deleteKey())
-        XCTAssertThrowsError(try key.unwrap(wrapped)) { XCTAssertEqual($0 as? CryptoVaultError, .keyUnavailable) }
-        XCTAssertThrowsError(try key.wrap(Data([1]))) { XCTAssertEqual($0 as? CryptoVaultError, .wrappingFailed) }
+        XCTAssertThrowsError(try key.decrypt(wrapped)) { XCTAssertEqual($0 as? CryptoVaultError, .keyUnavailable) }
+        XCTAssertThrowsError(try key.encrypt(Data([1]))) { XCTAssertEqual($0 as? CryptoVaultError, .wrappingFailed) }
     }
 
     func testHardwarePolicy() throws {
@@ -105,8 +105,8 @@ final class WrappingKeyTests: XCTestCase {
     }
 
     func testTheProtectionOfAWrappedSecret() {
-        XCTAssertEqual(WrappingKeyInfo(publicKey: Data(), protection: .hardware).wrappedSecretProtection, .hardwareWrapped)
-        XCTAssertEqual(WrappingKeyInfo(publicKey: Data(), protection: .software).wrappedSecretProtection, .software)
+        XCTAssertEqual(CryptoVaultP256Info(publicKey: Data(), protection: .hardware).wrappedSecretProtection, .hardwareWrapped)
+        XCTAssertEqual(CryptoVaultP256Info(publicKey: Data(), protection: .software).wrappedSecretProtection, .software)
     }
 
     /// Either party can hold the key: A wraps to B's public key, B unwraps, and
@@ -116,21 +116,21 @@ final class WrappingKeyTests: XCTestCase {
         let infoA = try a.generateKey(), infoB = try b.generateKey()
         let secret = Data(repeating: 5, count: 32)
 
-        XCTAssertEqual(try b.unwrap(try KeyWrapper.wrap(secret, publicKey: infoB.publicKey)), secret)
-        XCTAssertEqual(try a.unwrap(try KeyWrapper.wrap(secret, publicKey: infoA.publicKey)), secret)
-        XCTAssertThrowsError(try a.unwrap(try KeyWrapper.wrap(secret, publicKey: infoB.publicKey)))
+        XCTAssertEqual(try b.decrypt(try P256Encryptor.encrypt(secret, publicKey: infoB.publicKey)), secret)
+        XCTAssertEqual(try a.decrypt(try P256Encryptor.encrypt(secret, publicKey: infoA.publicKey)), secret)
+        XCTAssertThrowsError(try a.decrypt(try P256Encryptor.encrypt(secret, publicKey: infoB.publicKey)))
     }
 
     func testConfigurationIsValidated() {
         for service in ["", String(repeating: "a", count: 129)] {
-            XCTAssertThrowsError(try WrappingKey(
-                configuration: WrappingKeyConfiguration(service: service, requireHardware: false, userAuthentication: .none)
+            XCTAssertThrowsError(try CryptoVaultP256(
+                configuration: CryptoVaultP256Configuration(service: service, requireHardware: false, userAuthentication: .none)
             )) { XCTAssertEqual($0 as? CryptoVaultError, .invalidConfiguration) }
         }
     }
 }
 
-final class KeyWrapperTests: XCTestCase {
+final class P256EncryptorTests: XCTestCase {
     private let secret = Data(repeating: 3, count: 32)
 
     func testBadPublicKeysAreRejectedWithOneError() throws {
@@ -153,15 +153,15 @@ final class KeyWrapperTests: XCTestCase {
             ("wrong prefix", Data([0x05]) + good.dropFirst()),
         ]
         for (name, key) in cases {
-            XCTAssertThrowsError(try KeyWrapper.wrap(secret, publicKey: key), name) {
+            XCTAssertThrowsError(try P256Encryptor.encrypt(secret, publicKey: key), name) {
                 XCTAssertEqual($0 as? CryptoVaultError, .wrappingFailed, name)
             }
         }
-        XCTAssertNoThrow(try KeyWrapper.wrap(secret, publicKey: good))
+        XCTAssertNoThrow(try P256Encryptor.encrypt(secret, publicKey: good))
     }
 
     func testPublicKeyFromADataSliceWorks() throws {
         let good = P256.KeyAgreement.PrivateKey().publicKey.x963Representation
-        XCTAssertNoThrow(try KeyWrapper.wrap(secret, publicKey: (Data([9]) + good).dropFirst()))
+        XCTAssertNoThrow(try P256Encryptor.encrypt(secret, publicKey: (Data([9]) + good).dropFirst()))
     }
 }
