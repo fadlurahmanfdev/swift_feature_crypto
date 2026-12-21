@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- `ECDSASigner` and `ECDSAVerifier`: ECDSA P-256 with SHA-256 for either party. The signer creates the key inside the Secure Enclave and keeps only an opaque blob in the Keychain. Where there is no Secure Enclave it uses a software key wrapped by a non-extractable key. It signs the caller's bytes unchanged, hashes them once, takes no nonce, and checks each signature before returning it. The verifier checks the signature length or strict DER, `r` and `s` in `[1, n-1]`, the twin policy and the public key (on the curve, not the point at infinity, not another curve), and throws `CryptoVaultError.verificationFailed` for every failure.
+- `ECDSAConfiguration` and `ECDSAFormat`: the public key encoding (`x963` or `subjectPublicKeyInfo`), the signature encoding (`raw` or `der`), the twin policy (`acceptBoth` or `requireLowS`), the service name, `requireHardware` and the size limit are required parameters with no default, because they are the app's contract.
+- `KeyProtection.hardware`: the key was created inside the Secure Enclave and never leaves it.
+- `Vectors/ecdsa-p256-v1.json`: RFC 6979 answers, Project Wycheproof signature and public key cases, and OpenSSL keys and signatures with their twins, and its tests.
+- Example app features "ECDSA P-256: sign and verify" (enrollment with proof of possession, login, a second signature, a role swap) and "ECDSA P-256: rejected signatures" (changed byte, another key, wrong length, wrong encoding, the twin under both policies, wrong label, replayed challenge), each with a log line per step. `Example/example/ECDSAContract.swift` holds the app's contract.
 - `Ed25519Verifier.verify(_:for:publicKey:)`: any party can check an Ed25519 signature with the same strict profile the signer uses on its own signatures. It throws the new `CryptoVaultError.verificationFailed` for every failure. `Vectors/ed25519-v1.json` now also drives the public verifier tests.
 - `AGENTS.md` explains the split with an example (the sealed form belongs to the library, a payload with a version and a key ID belongs to the app) and adds the rule that every scheme exposes both halves to any party.
 - Example app: four features with logs of the important steps (AES happy flow, AES with a wrong key, Ed25519 sign and verify, X25519 agreement with an ephemeral and a one-time key pair).
@@ -19,6 +24,8 @@
 - Example app features: AES-GCM round trip and Ed25519 signing. `Example/example/AppContract.swift` shows an app-owned contract (service name, key ID, size limit, freshness window, signed-message layout, label, payload envelope).
 
 ### Changed
+- `StoredKeyRecord` takes the public key length as a parameter (32 for Ed25519, 65 for ECDSA) and calls its key bytes `keyData`. The stored Ed25519 layout is unchanged. The Keychain item code moved to `KeychainRecordStore`, shared by the Ed25519 and ECDSA vaults.
+- The doc comments of `KeyProtection` and `CryptoVaultError` cover both signing schemes.
 - Doc comments of `Ed25519Signer`, `Ed25519KeyInfo` and `KeyProtection` no longer name a sender, a recipient or a server. The `X25519KeyPair` doc says a pair lives in memory only.
 - `Ed25519Signer` no longer takes a key ID. `generateKey()`, `keyInfo()`, `sign(_:)` and `deleteKey()` act on the one key named by `Ed25519Configuration.service`, and `Ed25519KeyInfo` has no `keyID`. CryptoKit does not need a key ID, and its width and format are the app's contract. To keep several keys, create a signer per service.
 - The message size limit is now `Ed25519Configuration.maximumMessageByteCount` (default 1 MiB, minimum 1). `Ed25519Signer.maximumMessageByteCount` is gone.

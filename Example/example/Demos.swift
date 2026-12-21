@@ -85,6 +85,16 @@ enum Demos {
         return log.text
     }
 
+    /// Enroll a key, log in with it, and swap roles. Each step is logged.
+    static func ecdsaSignVerify() throws -> String {
+        try ECDSADemo.signAndVerify()
+    }
+
+    /// Changed bytes, another key, wrong encodings, the twin and a replay.
+    static func ecdsaRejected() throws -> String {
+        try ECDSADemo.rejectedSignatures()
+    }
+
     /// One party with an ephemeral pair, the other with a one-time pair.
     static func ecdh() throws -> String {
         try ECDHDemo.run()

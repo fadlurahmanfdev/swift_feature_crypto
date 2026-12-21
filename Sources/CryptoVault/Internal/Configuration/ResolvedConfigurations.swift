@@ -27,3 +27,23 @@ struct ResolvedEd25519Configuration: Sendable, Equatable {
         self.maximumMessageByteCount = configuration.maximumMessageByteCount
     }
 }
+
+struct ResolvedECDSAConfiguration: Sendable, Equatable {
+    let service: String
+    let requireHardware: Bool
+    let maximumMessageByteCount: Int
+    let format: ECDSAFormat
+
+    init(_ configuration: ECDSAConfiguration) throws {
+        let byteCount = configuration.service.utf8.count
+        guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount),
+              configuration.maximumMessageByteCount >= 1
+        else {
+            throw CryptoVaultError.invalidConfiguration
+        }
+        self.service = configuration.service
+        self.requireHardware = configuration.requireHardware
+        self.maximumMessageByteCount = configuration.maximumMessageByteCount
+        self.format = configuration.format
+    }
+}

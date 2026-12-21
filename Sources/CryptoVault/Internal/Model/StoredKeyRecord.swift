@@ -5,45 +5,51 @@
 
 import Foundation
 
-/// What is stored per key: the wrapped seed and the public facts.
-/// The seed is never stored in the clear.
+/// What is stored per key: the protected key bytes and the public facts. The
+/// private key is never stored in the clear.
 ///
-///     | version (1) | protection (1) | publicKey (32) | wrappedSeed (rest) |
+///     | version (1) | protection (1) | publicKey (n) | keyData (rest) |
+///
+/// `keyData` is the wrapped Ed25519 seed, the wrapped P-256 scalar of a
+/// software ECDSA key, or the opaque Secure Enclave blob of a hardware ECDSA
+/// key. The length `n` of the public key depends on the scheme, so the reader
+/// names it: 32 for Ed25519, 65 for ECDSA (SEC 1 uncompressed).
 struct StoredKeyRecord: Sendable, Equatable {
     static let version: UInt8 = 0x01
-    static let publicKeyByteCount = 32
-    static let headerByteCount = 1 + 1 + publicKeyByteCount
+    static let ed25519PublicKeyByteCount = 32
+    static let ecdsaPublicKeyByteCount = 65
 
     let protection: KeyProtection
     let publicKey: Data
-    let wrappedSeed: Data
+    let keyData: Data
 
-    init(protection: KeyProtection, publicKey: Data, wrappedSeed: Data) {
+    init(protection: KeyProtection, publicKey: Data, keyData: Data) {
         self.protection = protection
         self.publicKey = publicKey
-        self.wrappedSeed = wrappedSeed
+        self.keyData = keyData
     }
 
     /// Returns `nil` for anything that is not a well-formed record.
-    init?(encoded: Data) {
+    init?(encoded: Data, publicKeyByteCount: Int = StoredKeyRecord.ed25519PublicKeyByteCount) {
         let data = Data(encoded)
-        guard data.count > Self.headerByteCount,
+        let headerByteCount = 1 + 1 + publicKeyByteCount
+        guard data.count > headerByteCount,
               data[0] == Self.version,
               let protection = KeyProtection(rawValue: data[1])
         else {
             return nil
         }
         self.protection = protection
-        self.publicKey = Data(data[2..<(2 + Self.publicKeyByteCount)])
-        self.wrappedSeed = Data(data[Self.headerByteCount...])
+        self.publicKey = Data(data[2..<headerByteCount])
+        self.keyData = Data(data[headerByteCount...])
     }
 
     var encoded: Data {
-        var data = Data(capacity: Self.headerByteCount + wrappedSeed.count)
+        var data = Data(capacity: 2 + publicKey.count + keyData.count)
         data.append(Self.version)
         data.append(protection.rawValue)
         data.append(publicKey)
-        data.append(wrappedSeed)
+        data.append(keyData)
         return data
     }
 }

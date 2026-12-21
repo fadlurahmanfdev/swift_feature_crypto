@@ -30,13 +30,14 @@ public enum CryptoVaultError: Error, Equatable {
     /// message size limit below 1.
     case invalidConfiguration
 
-    // MARK: Ed25519
+    // MARK: Signing (Ed25519 and ECDSA P-256)
 
-    /// The message is larger than `Ed25519Configuration.maximumMessageByteCount`.
-    /// Sign a digest of large data instead of the data.
+    /// The message is larger than the configured `maximumMessageByteCount`
+    /// (`Ed25519Configuration` or `ECDSAConfiguration`). Sign a digest of large
+    /// data instead of the data.
     case messageTooLarge
 
-    /// This signer's service already holds a key. A key is never overwritten
+    /// This signer's service already holds a key of its scheme. A key is never overwritten
     /// silently: delete it first, which makes the next key a new enrollment.
     case keyAlreadyExists
 
@@ -58,8 +59,9 @@ public enum CryptoVaultError: Error, Equatable {
     case storageFailed
 
     /// The signature did not verify. This is the only error
-    /// `Ed25519Verifier.verify` throws. It does not say why: a wrong length, a
-    /// bad point, a wrong key and a changed byte look the same.
+    /// `Ed25519Verifier.verify` and `ECDSAVerifier.verify` throw. It does not
+    /// say why: a wrong length, a bad encoding, a bad point, a wrong key, a
+    /// twin signature refused by the policy and a changed byte look the same.
     case verificationFailed
 
     // MARK: X25519

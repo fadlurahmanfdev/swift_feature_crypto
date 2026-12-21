@@ -36,6 +36,18 @@ struct ContentView: View {
             code: .ed25519SignVerify
         ),
         Feature(
+            title: "ECDSA P-256: sign and verify",
+            description: "Enroll a key, log in with it, then swap roles",
+            icon: "signature",
+            code: .ecdsaSignVerify
+        ),
+        Feature(
+            title: "ECDSA P-256: rejected signatures",
+            description: "Change a byte, use another key or encoding, replay a challenge",
+            icon: "xmark.shield",
+            code: .ecdsaRejected
+        ),
+        Feature(
             title: "ECDH: ephemeral and recipient keys",
             description: "Agree on keys, then encrypt both ways",
             icon: "arrow.left.arrow.right",
@@ -85,6 +97,8 @@ struct ContentView: View {
             case .aesHappy: text = try Demos.aesHappy()
             case .aesWrongKey: text = try Demos.aesWrongKey()
             case .ed25519SignVerify: text = try Demos.ed25519SignVerify()
+            case .ecdsaSignVerify: text = try Demos.ecdsaSignVerify()
+            case .ecdsaRejected: text = try Demos.ecdsaRejected()
             case .ecdh: text = try Demos.ecdh()
             case .hpke, .hpkeReplay:
                 // CryptoKit HPKE needs iOS 17, and the app still targets iOS 16.

@@ -9,6 +9,8 @@ enum FeatureType: Hashable {
     case aesHappy
     case aesWrongKey
     case ed25519SignVerify
+    case ecdsaSignVerify
+    case ecdsaRejected
     case ecdh
     case hpke
     case hpkeReplay

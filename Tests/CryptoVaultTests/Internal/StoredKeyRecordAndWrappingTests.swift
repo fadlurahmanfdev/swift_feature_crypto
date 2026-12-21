@@ -8,20 +8,40 @@ final class StoredKeyRecordTests: XCTestCase {
 
     func testRoundTrip() throws {
         for protection in [KeyProtection.software, .hardwareWrapped] {
-            let record = StoredKeyRecord(protection: protection, publicKey: publicKey, wrappedSeed: wrapped)
+            let record = StoredKeyRecord(protection: protection, publicKey: publicKey, keyData: wrapped)
             let decoded = try XCTUnwrap(StoredKeyRecord(encoded: record.encoded))
             XCTAssertEqual(decoded, record)
         }
     }
 
+    func testEcdsaRecordsUseA65ByteKeyAndAllThreeProtectionLevels() throws {
+        let key = Data([0x04]) + Data(repeating: 0xAB, count: 64)
+        for protection in [KeyProtection.software, .hardwareWrapped, .hardware] {
+            let record = StoredKeyRecord(protection: protection, publicKey: key, keyData: wrapped)
+            XCTAssertEqual(
+                StoredKeyRecord(encoded: record.encoded, publicKeyByteCount: StoredKeyRecord.ecdsaPublicKeyByteCount),
+                record
+            )
+        }
+    }
+
+    /// Records written before ECDSA existed must still read.
+    func testTheEd25519LayoutIsUnchanged() throws {
+        let record = StoredKeyRecord(protection: .hardwareWrapped, publicKey: publicKey, keyData: wrapped)
+        XCTAssertEqual(record.encoded, Data([0x01, 0x01]) + publicKey + wrapped)
+        XCTAssertEqual(KeyProtection.software.rawValue, 0)
+        XCTAssertEqual(KeyProtection.hardwareWrapped.rawValue, 1)
+        XCTAssertEqual(KeyProtection.hardware.rawValue, 2)
+    }
+
     func testRoundTripFromDataSlice() throws {
-        let record = StoredKeyRecord(protection: .software, publicKey: publicKey, wrappedSeed: wrapped)
+        let record = StoredKeyRecord(protection: .software, publicKey: publicKey, keyData: wrapped)
         let padded = Data([0x01, 0x02]) + record.encoded
         XCTAssertEqual(StoredKeyRecord(encoded: padded[2...]), record)
     }
 
     func testMalformedRecordsAreRejected() {
-        let good = StoredKeyRecord(protection: .software, publicKey: publicKey, wrappedSeed: wrapped).encoded
+        let good = StoredKeyRecord(protection: .software, publicKey: publicKey, keyData: wrapped).encoded
 
         XCTAssertNil(StoredKeyRecord(encoded: Data()))
         XCTAssertNil(StoredKeyRecord(encoded: good.prefix(34)), "no wrapped seed")
