@@ -1,0 +1,180 @@
+//
+//  ECDHDemo.swift
+//  example
+//
+//  Runs both parties of the exchange with CryptoVault. The library has one
+//  key pair type and does not know who is the sender and who is the recipient.
+//  Those roles, and everything that follows from them, are in ECDHContract.swift.
+//
+
+import CryptoKit
+import CryptoVault
+import Foundation
+
+// MARK: - The recipient role (the server in a real app)
+
+/// Issues a single-use challenge with a one-time public key, then agrees,
+/// derives and opens. The library drops the private key on the first
+/// agreement. A real server also deletes expired challenges on a schedule.
+final class DemoServer {
+    struct Challenge {
+        let value: Data
+        let publicKey: Data
+        let expiresAt: Date
+    }
+
+    private struct Pending {
+        let identifier: Data
+        let pair: X25519KeyPair
+        let expiresAt: Date
+    }
+
+    private var pending: [Data: Pending] = [:]
+    private let log: DemoLog
+
+    init(log: DemoLog) {
+        self.log = log
+    }
+
+    func issueChallenge(identifier: Data, now: Date = Date()) -> Challenge {
+        let value = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
+        let pair = X25519KeyPair()
+        let expiresAt = now.addingTimeInterval(ECDHContract.challengeLifetime)
+        pending[value] = Pending(identifier: identifier, pair: pair, expiresAt: expiresAt)
+        log.add("recipient: one-time public key \(pair.publicKey.hex)")
+        return Challenge(value: value, publicKey: pair.publicKey, expiresAt: expiresAt)
+    }
+
+    /// Opens the sender's payload and answers under the other direction key.
+    /// Every failure throws the same error and says nothing about the cause.
+    func receive(
+        payload: Data,
+        identifier: Data,
+        challenge: Data,
+        now: Date = Date()
+    ) throws -> (plaintext: Data, reply: Data) {
+        // Consume first, even when a later check fails, so one challenge
+        // answers once.
+        guard let entry = pending.removeValue(forKey: challenge),
+              entry.identifier == identifier,
+              entry.expiresAt > now,
+              let message = ECDHContract.parse(payload),
+              let agreement = try? entry.pair.agree(with: message.senderPublicKey)
+        else {
+            throw CryptoVaultError.decryptionFailed
+        }
+
+        // Built from this server's own state and the parsed key, never from
+        // fields the sender chose.
+        func key(for purpose: String) -> SymmetricKey {
+            let derived = agreement.deriveKey(
+                salt: ECDHContract.salt,
+                info: ECDHContract.info(
+                    senderPublicKey: message.senderPublicKey,
+                    recipientPublicKey: entry.pair.publicKey,
+                    identifier: entry.identifier,
+                    challenge: challenge,
+                    purpose: purpose
+                )
+            )
+            log.add("recipient: key for \"\(purpose)\" fingerprint \(fingerprint(derived))")
+            return derived
+        }
+
+        let plaintext = try AESGCMCipher.decrypt(
+            message.sealed,
+            using: key(for: ECDHContract.senderToRecipient),
+            authenticating: ECDHContract.aad(
+                identifier: identifier, challenge: challenge, direction: ECDHContract.senderToRecipient
+            )
+        )
+        let reply = try AESGCMCipher.encrypt(
+            Data("received".utf8),
+            using: key(for: ECDHContract.recipientToSender),
+            authenticating: ECDHContract.aad(
+                identifier: identifier, challenge: challenge, direction: ECDHContract.recipientToSender
+            )
+        )
+        return (plaintext, reply)
+    }
+}
+
+// MARK: - The sender role (the app)
+
+enum ECDHDemo {
+    private struct SenderMessage {
+        let payload: Data
+        let replyKey: SymmetricKey
+    }
+
+    private enum DemoError: Error {
+        case challengeExpired
+    }
+
+    /// Runs the one-shot exchange and returns the text for the result sheet.
+    static func run() throws -> String {
+        let log = DemoLog("ECDH")
+        let identifier = ECDHContract.demoIdentifier
+        let server = DemoServer(log: log)
+
+        let challenge = server.issueChallenge(identifier: identifier)
+        let message = try send(Data("P4ssw0rd".utf8), to: challenge, identifier: identifier, log: log)
+        log.add("sender: payload \(message.payload.count) bytes (version, \(X25519KeyPair.publicKeyByteCount)-byte key, sealed)")
+
+        let answer = try server.receive(payload: message.payload, identifier: identifier, challenge: challenge.value)
+        log.add("recipient opened: \(String(data: answer.plaintext, encoding: .utf8) ?? "?")")
+
+        let reply = try AESGCMCipher.decrypt(
+            answer.reply,
+            using: message.replyKey,
+            authenticating: ECDHContract.aad(
+                identifier: identifier, challenge: challenge.value, direction: ECDHContract.recipientToSender
+            )
+        )
+        log.add("sender opened reply: \(String(data: reply, encoding: .utf8) ?? "?")")
+
+        return ([log.text, "", "App contract (not in the library):"] + ECDHContract.decisions)
+            .joined(separator: "\n")
+    }
+
+    /// The sender: check the challenge, agree with a fresh ephemeral pair,
+    /// derive one key per purpose, seal.
+    private static func send(
+        _ plaintext: Data,
+        to challenge: DemoServer.Challenge,
+        identifier: Data,
+        log: DemoLog
+    ) throws -> SenderMessage {
+        guard challenge.expiresAt > Date() else { throw DemoError.challengeExpired }
+
+        let pair = X25519KeyPair()
+        log.add("sender: ephemeral public key \(pair.publicKey.hex)")
+        let agreement = try pair.agree(with: challenge.publicKey)
+        func key(for purpose: String) -> SymmetricKey {
+            let derived = agreement.deriveKey(
+                salt: ECDHContract.salt,
+                info: ECDHContract.info(
+                    senderPublicKey: pair.publicKey,
+                    recipientPublicKey: challenge.publicKey,
+                    identifier: identifier,
+                    challenge: challenge.value,
+                    purpose: purpose
+                )
+            )
+            log.add("sender: key for \"\(purpose)\" fingerprint \(fingerprint(derived))")
+            return derived
+        }
+
+        let sealed = try AESGCMCipher.encrypt(
+            plaintext,
+            using: key(for: ECDHContract.senderToRecipient),
+            authenticating: ECDHContract.aad(
+                identifier: identifier, challenge: challenge.value, direction: ECDHContract.senderToRecipient
+            )
+        )
+        return SenderMessage(
+            payload: ECDHContract.payload(senderPublicKey: pair.publicKey, sealed: sealed),
+            replyKey: key(for: ECDHContract.recipientToSender)
+        )
+    }
+}

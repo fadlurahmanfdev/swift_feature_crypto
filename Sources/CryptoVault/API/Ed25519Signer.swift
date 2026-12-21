@@ -6,8 +6,8 @@
 import CryptoKit
 import Foundation
 
-/// Creates one Ed25519 signing key and signs with it. This is the sender
-/// (signer) side only. The recipient verifies on the server.
+/// Creates one Ed25519 signing key and signs with it. Checking a signature is
+/// the other half of the scheme: any party calls `Ed25519Verifier`.
 ///
 /// ## What the library does (the flow)
 ///
@@ -47,7 +47,7 @@ import Foundation
 /// A reinstall, a restore, a device change or a lost Secure Enclave key makes
 /// the private key unrecoverable. `sign` then throws
 /// `CryptoVaultError.keyUnavailable`. Delete the key, create a new one and
-/// register its public key with the recipient again.
+/// register its public key with the party that verifies again.
 ///
 /// Swift cannot zero `Data` reliably, so the seed is cleared on a best-effort
 /// basis.
@@ -74,7 +74,7 @@ public struct Ed25519Signer: Sendable {
     /// Creates the signing key for this signer's service.
     ///
     /// Run it once, before the first use, and register the returned public key
-    /// and protection level with the recipient.
+    /// and protection level with the party that verifies.
     ///
     /// - Returns: The public key and the protection level.
     /// - Throws: `keyAlreadyExists` if this service already has a key,
@@ -108,7 +108,7 @@ public struct Ed25519Signer: Sendable {
 
     /// Signs a message.
     ///
-    /// Pass the exact bytes the recipient will verify. They are signed
+    /// Pass the exact bytes the verifying party will check. They are signed
     /// unchanged. Never sign a parsed or re-encoded form.
     ///
     /// - Parameter message: The bytes to sign, at most

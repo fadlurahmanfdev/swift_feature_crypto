@@ -18,16 +18,28 @@ struct FeatureResult: Identifiable {
 struct ContentView: View {
     private let features: [Feature] = [
         Feature(
-            title: "Ed25519 sign",
-            description: "Create a wrapped key and sign a message",
-            icon: "checkmark.shield",
-            code: .ed25519Sign
+            title: "AES: happy flow",
+            description: "Encrypt and decrypt with the same key",
+            icon: "lock.rotation",
+            code: .aesHappy
         ),
         Feature(
-            title: "AES-256-GCM round trip",
-            description: "Encrypt and decrypt with a generated key",
-            icon: "lock.rotation",
-            code: .aesGCMRoundTrip
+            title: "AES: wrong key",
+            description: "Decrypt with another key and see it fail",
+            icon: "lock.slash",
+            code: .aesWrongKey
+        ),
+        Feature(
+            title: "Ed25519: sign and verify",
+            description: "Sign a message, then verify it with the public key",
+            icon: "checkmark.shield",
+            code: .ed25519SignVerify
+        ),
+        Feature(
+            title: "ECDH: ephemeral and recipient keys",
+            description: "Agree on keys, then encrypt both ways",
+            icon: "arrow.left.arrow.right",
+            code: .ecdh
         ),
     ]
     
@@ -55,65 +67,17 @@ struct ContentView: View {
     }
     
     private func handle(_ feature: Feature) {
-        switch feature.code {
-        case .ed25519Sign:
-            do {
-                // The service name and the size limit are this app's own
-                // choices, see AppContract.swift.
-                let signer = try Ed25519Signer(configuration: Ed25519Configuration(
-                    service: AppContract.loginService,
-                    maximumMessageByteCount: AppContract.loginMaximumMessageByteCount
-                ))
-                let info = try signer.keyInfo() ?? signer.generateKey()
-
-                // The message layout and the label are this app's own contract,
-                // see AppContract.swift. The library signs these bytes unchanged.
-                let message = LoginSignedMessage.build(
-                    keyID: AppContract.loginKeyID,
-                    identifier: AppContract.demoIdentifier,
-                    challenge: AppContract.demoChallenge,
-                    timestamp: Date()
-                )
-                let signature = try signer.sign(message)
-                let payload = LoginSignedMessage.payload(keyID: AppContract.loginKeyID, signature: signature)
-
-                result = FeatureResult(
-                    title: feature.title,
-                    description: """
-                        Protection: \(info.protection)
-                        Public key: \(info.publicKey.base64EncodedString())
-                        Signature: \(signature.count) bytes (app payload: \(payload.count) bytes)
-                        """
-                )
-            } catch {
-                result = FeatureResult(title: feature.title, description: "Error: \(error)")
+        do {
+            let text: String
+            switch feature.code {
+            case .aesHappy: text = try Demos.aesHappy()
+            case .aesWrongKey: text = try Demos.aesWrongKey()
+            case .ed25519SignVerify: text = try Demos.ed25519SignVerify()
+            case .ecdh: text = try Demos.ecdh()
             }
-
-        case .aesGCMRoundTrip:
-            do {
-                // The envelope (version, key ID, label, aad) is this app's own
-                // contract, see AppContract.swift. The library seals nonce | ciphertext | tag.
-                let envelope = DemoEnvelope(label: AppContract.demoAESLabel)
-                let key = AESGCMCipher.generateKey()
-                let context = Data("demo-record-1".utf8)
-
-                let payload = try envelope.seal(Data("P4ssw0rd".utf8), using: key, keyID: 1, context: context)
-                let opened = try envelope.open(payload, using: key, expectedKeyID: 1, context: context)
-                let wrongContextRejected = (try? envelope.open(
-                    payload, using: key, expectedKeyID: 1, context: Data("demo-record-2".utf8)
-                )) == nil
-
-                result = FeatureResult(
-                    title: feature.title,
-                    description: """
-                        Payload: \(payload.count) bytes
-                        Round trip: \(String(data: opened, encoding: .utf8) ?? "?")
-                        Wrong context rejected: \(wrongContextRejected)
-                        """
-                )
-            } catch {
-                result = FeatureResult(title: feature.title, description: "Error: \(error)")
-            }
+            result = FeatureResult(title: feature.title, description: text)
+        } catch {
+            result = FeatureResult(title: feature.title, description: "Error: \(error)")
         }
     }
 
@@ -157,17 +121,18 @@ struct ContentView: View {
                 Text("Result")
                     .font(.title2.weight(.semibold))
                 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(result.title)
-                        .font(.headline)
-                    
-                    Text(result.description)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(result.title)
+                            .font(.headline)
+
+                        Text(result.description)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                
-                Spacer()
                 
                 Button("Done") {
                     dismiss()

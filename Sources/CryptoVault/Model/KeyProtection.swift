@@ -7,10 +7,10 @@ import Foundation
 
 /// How a signing key is protected on this device.
 ///
-/// The library reports the level. Whether to send it to the recipient, and
-/// whether to refuse a key at a low level, is your contract. The level is a
-/// claim made by the device, not proof. The recipient needs key attestation
-/// when its policy requires proof.
+/// The library reports the level. Whether to share it with the party that
+/// verifies, and whether to refuse a key at a low level, is your contract. The
+/// level is a claim made by the device, not proof. Key attestation is needed
+/// when your policy requires proof.
 public enum KeyProtection: UInt8, Sendable, Equatable {
     /// The Ed25519 seed is wrapped by a key held in software (the Keychain).
     /// Used when the device has no Secure Enclave, for example the Simulator.

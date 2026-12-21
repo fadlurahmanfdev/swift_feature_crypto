@@ -55,4 +55,17 @@ public enum CryptoVaultError: Error, Equatable {
     /// The Keychain or the Security framework refused to store or delete the
     /// key material.
     case storageFailed
+
+    /// The signature did not verify. This is the only error
+    /// `Ed25519Verifier.verify` throws. It does not say why: a wrong length, a
+    /// bad point, a wrong key and a changed byte look the same.
+    case verificationFailed
+
+    // MARK: X25519
+
+    /// The key agreement failed. This is the only error
+    /// `X25519KeyPair.agree(with:)` throws. It does not say why: a peer key of
+    /// the wrong length, a key CryptoKit cannot decode, an all-zero shared
+    /// secret and a pair that has already agreed look the same.
+    case keyAgreementFailed
 }
