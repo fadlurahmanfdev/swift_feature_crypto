@@ -21,8 +21,9 @@ import Foundation
 ///
 /// - The `salt` and the `info` bytes: a label, both public keys, the
 ///   identifiers, a challenge and the purpose of the key. Put the public keys
-///   in `info` in the SEC 1 uncompressed form (65 bytes), in an order both
-///   parties build the same way. One purpose per key, so a key never does two
+///   in `info` in one form that every party uses (see `P256PublicKeyEncoding`),
+///   in an order both parties build the same way. Two forms of the same key
+///   give two different `info` values and two different keys. One purpose per key, so a key never does two
 ///   jobs.
 /// - How many messages one derived key may seal, and when a new exchange
 ///   starts.
@@ -56,14 +57,10 @@ public struct P256KeyAgreement {
     /// Checks the peer public key and agrees. Shared by the software pair and
     /// the stored key, so both run the same checks.
     static func agree(using key: some P256AgreementPrivateKey, with peerPublicKey: Data) throws -> P256KeyAgreement {
-        // Re-base the indices so a Data slice behaves like a fresh Data.
-        let peerPublicKey = Data(peerPublicKey)
-
-        // An uncompressed SEC 1 point only. CryptoKit then rejects a point that
-        // is not on the curve, and the point at infinity has no such form.
-        guard peerPublicKey.count == P256KeyPair.publicKeyByteCount,
-              peerPublicKey.first == 0x04,
-              let peer = try? P256.KeyAgreement.PublicKey(x963Representation: peerPublicKey),
+        // An uncompressed SEC 1 point, bare or inside the fixed SPKI header.
+        // CryptoKit then rejects a point that is not on the curve, and the
+        // point at infinity has no such form.
+        guard let peer = P256PublicKeyCodec.publicKey(from: peerPublicKey),
               let secret = try? key.sharedSecretFromKeyAgreement(with: peer)
         else {
             throw CryptoVaultError.keyAgreementFailed

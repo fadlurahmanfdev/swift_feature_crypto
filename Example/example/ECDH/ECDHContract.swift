@@ -38,10 +38,15 @@ enum ECDHContract {
         var publicKeyByteCount: Int {
             switch self {
             case .x25519: return X25519KeyPair.publicKeyByteCount
-            case .p256: return P256KeyPair.publicKeyByteCount
+            case .p256: return p256PublicKeyEncoding.byteCount
             }
         }
     }
+
+    /// The form of a P-256 public key on the wire, in the payload and in
+    /// `info`. SubjectPublicKeyInfo (91 bytes) is what an Android or Java
+    /// server returns from `getEncoded()`, so it needs no conversion there.
+    static let p256PublicKeyEncoding = P256PublicKeyEncoding.subjectPublicKeyInfo
 
     /// Names the client key in the Keychain for the P-256 suite. One service,
     /// one key.

@@ -21,8 +21,13 @@ public struct P256AgreementConfiguration: Sendable, Equatable {
     /// a non-extractable key and reports `KeyProtection.software`.
     public let requireHardware: Bool
 
-    public init(service: String, requireHardware: Bool) {
+    /// The form of the public key that `generateKey()` and `keyInfo()` return.
+    /// Every party of your app uses the same one.
+    public let publicKeyEncoding: P256PublicKeyEncoding
+
+    public init(service: String, requireHardware: Bool, publicKeyEncoding: P256PublicKeyEncoding) {
         self.service = service
         self.requireHardware = requireHardware
+        self.publicKeyEncoding = publicKeyEncoding
     }
 }

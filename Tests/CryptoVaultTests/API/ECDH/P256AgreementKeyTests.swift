@@ -10,10 +10,11 @@ final class P256AgreementKeyTests: XCTestCase {
     private func makeKey(
         store: InMemoryP256AgreementKeyStore = InMemoryP256AgreementKeyStore(),
         service: String = "test",
-        requireHardware: Bool = false
+        requireHardware: Bool = false,
+        publicKeyEncoding: P256PublicKeyEncoding = .x963
     ) throws -> P256AgreementKey {
         try P256AgreementKey(
-            configuration: P256AgreementConfiguration(service: service, requireHardware: requireHardware),
+            configuration: P256AgreementConfiguration(service: service, requireHardware: requireHardware, publicKeyEncoding: publicKeyEncoding),
             store: store
         )
     }
@@ -29,11 +30,29 @@ final class P256AgreementKeyTests: XCTestCase {
         XCTAssertNil(try key.keyInfo())
 
         let info = try key.generateKey()
-        XCTAssertEqual(info.publicKey.count, P256KeyPair.publicKeyByteCount)
+        XCTAssertEqual(info.publicKey.count, P256PublicKeyEncoding.x963.byteCount)
         XCTAssertEqual(info.publicKey.first, 0x04)
         XCTAssertEqual(info.protection, .software)
         XCTAssertEqual(try key.keyInfo(), info)
         XCTAssertNoThrow(try P256.KeyAgreement.PublicKey(x963Representation: info.publicKey))
+    }
+
+    func testTheConfiguredFormIsReturnedAndAgreesWithEitherPeerForm() throws {
+        let store = InMemoryP256AgreementKeyStore()
+        let spki = try makeKey(store: store, publicKeyEncoding: .subjectPublicKeyInfo)
+        let info = try spki.generateKey()
+        XCTAssertEqual(info.publicKey.count, 91)
+        XCTAssertEqual(try spki.keyInfo(), info)
+        XCTAssertNoThrow(try P256.KeyAgreement.PublicKey(derRepresentation: info.publicKey))
+
+        // The same stored key, read through a configuration of the other form.
+        let x963 = try makeKey(store: store, publicKeyEncoding: .x963)
+        XCTAssertEqual(try x963.keyInfo()?.publicKey, info.publicKey.suffix(65))
+
+        let pair = P256KeyPair(publicKeyEncoding: .x963)
+        let fromKey = try spki.agree(with: pair.publicKey).deriveKey(salt: salt, info: self.info)
+        let fromPair = try pair.agree(with: info.publicKey).deriveKey(salt: salt, info: self.info)
+        XCTAssertEqual(bytes(fromKey), bytes(fromPair))
     }
 
     func testGenerateKeyNeverOverwrites() throws {
@@ -70,7 +89,7 @@ final class P256AgreementKeyTests: XCTestCase {
         let key = try makeKey()
         let info = try key.generateKey()
 
-        let pair = P256KeyPair()
+        let pair = P256KeyPair(publicKeyEncoding: .x963)
         let fromKey = try key.agree(with: pair.publicKey).deriveKey(salt: salt, info: self.info)
         let fromPair = try pair.agree(with: info.publicKey).deriveKey(salt: salt, info: self.info)
         XCTAssertEqual(bytes(fromKey), bytes(fromPair))
@@ -92,7 +111,7 @@ final class P256AgreementKeyTests: XCTestCase {
         let key = try makeKey()
         let publicKey = try key.generateKey().publicKey
         for _ in 0..<3 {
-            let pair = P256KeyPair()
+            let pair = P256KeyPair(publicKeyEncoding: .x963)
             let fromKey = try key.agree(with: pair.publicKey).deriveKey(salt: salt, info: info)
             let fromPair = try pair.agree(with: publicKey).deriveKey(salt: salt, info: info)
             XCTAssertEqual(bytes(fromKey), bytes(fromPair))
@@ -102,7 +121,7 @@ final class P256AgreementKeyTests: XCTestCase {
     func testABadPeerKeyFailsWithTheSameError() throws {
         let key = try makeKey()
         _ = try key.generateKey()
-        var offCurve = P256KeyPair().publicKey
+        var offCurve = P256KeyPair(publicKeyEncoding: .x963).publicKey
         offCurve[offCurve.count - 1] ^= 0x01
 
         for peer in [Data(), Data(repeating: 0, count: 65), offCurve, Data([0x02]) + offCurve[1..<33]] {
@@ -115,7 +134,7 @@ final class P256AgreementKeyTests: XCTestCase {
     // MARK: - Lost keys
 
     func testAgreeingWithoutAKeyIsKeyUnavailable() throws {
-        XCTAssertThrowsError(try makeKey().agree(with: P256KeyPair().publicKey)) { error in
+        XCTAssertThrowsError(try makeKey().agree(with: P256KeyPair(publicKeyEncoding: .x963).publicKey)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }
@@ -125,7 +144,7 @@ final class P256AgreementKeyTests: XCTestCase {
         let key = try makeKey(store: store)
         _ = try key.generateKey()
         store.loseKey()
-        XCTAssertThrowsError(try key.agree(with: P256KeyPair().publicKey)) { error in
+        XCTAssertThrowsError(try key.agree(with: P256KeyPair(publicKeyEncoding: .x963).publicKey)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }
@@ -134,7 +153,7 @@ final class P256AgreementKeyTests: XCTestCase {
         let store = InMemoryP256AgreementKeyStore()
         let key = try makeKey(store: store)
         store.installMismatchedRecord()
-        XCTAssertThrowsError(try key.agree(with: P256KeyPair().publicKey)) { error in
+        XCTAssertThrowsError(try key.agree(with: P256KeyPair(publicKeyEncoding: .x963).publicKey)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
         }
     }
@@ -156,7 +175,7 @@ final class P256AgreementKeyTests: XCTestCase {
         let info = try key.generateKey()
         XCTAssertEqual(info.protection, .hardware)
 
-        let pair = P256KeyPair()
+        let pair = P256KeyPair(publicKeyEncoding: .x963)
         let fromKey = try key.agree(with: pair.publicKey).deriveKey(salt: salt, info: self.info)
         let fromPair = try pair.agree(with: info.publicKey).deriveKey(salt: salt, info: self.info)
         XCTAssertEqual(bytes(fromKey), bytes(fromPair))

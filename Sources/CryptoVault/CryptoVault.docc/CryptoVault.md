@@ -44,6 +44,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``P256AgreementKey``
 - ``P256KeyAgreement``
 - ``P256AgreementConfiguration``
+- ``P256PublicKeyEncoding``
 - ``P256AgreementKeyInfo``
 
 ### Signing

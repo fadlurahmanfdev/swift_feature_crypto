@@ -228,22 +228,24 @@ The Secure Enclave holds P-256 keys only, so a party that needs a key agreement 
 
 ```swift
 let key = try P256AgreementKey(configuration: P256AgreementConfiguration(
-    service: "com.example.agreement", requireHardware: false
+    service: "com.example.agreement", requireHardware: false,
+    publicKeyEncoding: .subjectPublicKeyInfo
 ))
-let info = try key.keyInfo() ?? key.generateKey()   // give info.publicKey (65 bytes) to the other party
+let info = try key.keyInfo() ?? key.generateKey()   // give info.publicKey (91 bytes) to the other party
 
-let pair = P256KeyPair()                            // the other party, with a one-time key
+let pair = P256KeyPair(publicKeyEncoding: .subjectPublicKeyInfo)   // the other party, with a one-time key
 let theirs = try pair.agree(with: info.publicKey).deriveKey(salt: salt, info: infoBytes)
 let ours = try key.agree(with: pair.publicKey).deriveKey(salt: salt, info: infoBytes)
 ```
 
 What the library does:
-- It accepts a peer key only as an uncompressed SEC 1 point of 65 bytes that is on the curve, and throws `CryptoVaultError.keyAgreementFailed` for every failure.
+- It returns a public key in the form you name: `.x963` (the 65-byte SEC 1 uncompressed point, CryptoKit's `x963Representation`) or `.subjectPublicKeyInfo` (91 bytes, a fixed 26-byte header and the point, the form of Android's `getEncoded()`, Java, OpenSSL and CryptoKit's `derRepresentation`).
+- It accepts a peer key in either form, as long as it is a point on the curve. A changed header byte, a wrong length, a first point byte other than `0x04` or a point off the curve throws `CryptoVaultError.keyAgreementFailed`, the same error for every failure.
 - A `P256KeyPair` agrees once. A `P256AgreementKey` agrees many times and reports `KeyProtection.hardware`, or `.software` where there is no Secure Enclave.
 - It derives each key with HKDF-SHA256 and passes `salt` and `info` unchanged.
 - A lost or invalidated key throws `CryptoVaultError.keyUnavailable`.
 
-What your app decides is the same as for X25519, plus the service name, `requireHardware`, and how the public key is registered and rotated. A key that stays on one side gives forward secrecy only if the other side uses a one-time key.
+What your app decides is the same as for X25519, plus the service name, `requireHardware`, the form of the public key and how the public key is registered and rotated. Use one form for every party and put that form into `info`. The same key in two forms gives two `info` values and two different keys. A key that stays on one side gives forward secrecy only if the other side uses a one-time key.
 
 `ECDHDemo.secureEnclave()` in the example runs the client with a `P256AgreementKey` and the server with a one-time `P256KeyPair`.
 

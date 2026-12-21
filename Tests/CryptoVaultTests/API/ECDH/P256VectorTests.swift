@@ -73,7 +73,8 @@ final class P256VectorTests: XCTestCase {
         for vector in try loadVectors().derived.vectors {
             for party in vector.parties {
                 let pair = P256KeyPair(
-                    privateKey: try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(hex: party.privateKey))
+                    privateKey: try P256.KeyAgreement.PrivateKey(rawRepresentation: Data(hex: party.privateKey)),
+                    publicKeyEncoding: .x963
                 )
                 XCTAssertEqual(pair.publicKey, Data(hex: party.publicKey), party.name)
 
@@ -89,7 +90,7 @@ final class P256VectorTests: XCTestCase {
     func testRejectedPeerKeysAllFailWithTheSameError() throws {
         for vector in try loadVectors().rejectedPeerKeys.vectors {
             XCTAssertThrowsError(
-                try P256KeyPair().agree(with: Data(hex: vector.publicKey)),
+                try P256KeyPair(publicKeyEncoding: .x963).agree(with: Data(hex: vector.publicKey)),
                 vector.name
             ) { error in
                 XCTAssertEqual(error as? CryptoVaultError, .keyAgreementFailed, vector.name)

@@ -21,8 +21,9 @@ import Foundation
 ///   hides the level.
 /// - Agrees with a peer public key, as often as you call it. The key is used
 ///   for agreement only, never for signing.
-/// - Rejects a peer public key that is not an uncompressed SEC 1 point of 65
-///   bytes on the P-256 curve, and throws `CryptoVaultError.keyAgreementFailed`
+/// - Returns the public key in the form of the configuration, and rejects a
+///   peer public key that is not a point on the P-256 curve in the 65-byte SEC 1
+///   form or the 91-byte SubjectPublicKeyInfo form. It throws `CryptoVaultError.keyAgreementFailed`
 ///   for every failure of the agreement.
 /// - Throws `CryptoVaultError.keyUnavailable` when the key is missing, lost
 ///   or invalidated (a reinstall, a restore or a new device). The app creates
@@ -30,7 +31,8 @@ import Foundation
 ///
 /// ## What your app decides (the contract)
 ///
-/// - Whether to require hardware, and the service name that names the key.
+/// - Whether to require hardware, the form of the public key and the service
+///   name that names the key.
 /// - How the public key reaches the other party, how it is registered and
 ///   how it is rotated or revoked.
 /// - The salt, the `info` and the purpose of each derived key, see
@@ -66,7 +68,8 @@ public struct P256AgreementKey: Sendable {
     /// Run it once, before the first use, and give the returned public key and
     /// protection level to the other party.
     ///
-    /// - Returns: The 65-byte public key and the protection level.
+    /// - Returns: The public key in the configured form and the protection
+    ///   level.
     /// - Throws: `keyAlreadyExists` if this service already has a key,
     ///   `hardwareUnavailable` if `requireHardware` is set and there is no
     ///   Secure Enclave, or `storageFailed`.
@@ -75,7 +78,7 @@ public struct P256AgreementKey: Sendable {
             throw CryptoVaultError.keyAlreadyExists
         }
         let record = try store.create(requireHardware: configuration.requireHardware)
-        return P256AgreementKeyInfo(publicKey: record.publicKey, protection: record.protection)
+        return info(for: record)
     }
 
     /// Reads the public facts of the key without loading the private key.
@@ -83,13 +86,13 @@ public struct P256AgreementKey: Sendable {
     /// - Returns: The key facts, or `nil` if there is no key.
     public func keyInfo() throws -> P256AgreementKeyInfo? {
         guard let record = try store.record() else { return nil }
-        return P256AgreementKeyInfo(publicKey: record.publicKey, protection: record.protection)
+        return info(for: record)
     }
 
     /// Agrees on a shared secret with the other party.
     ///
-    /// - Parameter peerPublicKey: The other party's 65-byte SEC 1 uncompressed
-    ///   public key.
+    /// - Parameter peerPublicKey: The other party's public key, 65 bytes (SEC 1
+    ///   uncompressed) or 91 bytes (SubjectPublicKeyInfo).
     /// - Returns: The agreement, from which you derive keys.
     /// - Throws: `keyUnavailable` (no key, or the key is lost or invalidated)
     ///   or `keyAgreementFailed` for a bad peer key or a failed agreement.
@@ -102,6 +105,13 @@ public struct P256AgreementKey: Sendable {
             throw CryptoVaultError.keyUnavailable
         }
         return try P256KeyAgreement.agree(using: key, with: peerPublicKey)
+    }
+
+    private func info(for record: StoredKeyRecord) -> P256AgreementKeyInfo {
+        P256AgreementKeyInfo(
+            publicKey: P256PublicKeyCodec.encode(x963: record.publicKey, as: configuration.publicKeyEncoding),
+            protection: record.protection
+        )
     }
 
     /// Deletes the key and its wrapping key. Deleting a key that does not

@@ -208,7 +208,8 @@ enum ECDHDemo {
         let suite = ECDHContract.Suite.p256
 
         let client = try P256AgreementKey(configuration: P256AgreementConfiguration(
-            service: ECDHContract.clientService, requireHardware: ECDHContract.requireHardware
+            service: ECDHContract.clientService, requireHardware: ECDHContract.requireHardware,
+            publicKeyEncoding: ECDHContract.p256PublicKeyEncoding
         ))
         let info = try client.keyInfo() ?? client.generateKey()
         log.add("client key: made inside the Secure Enclave (\(info.protection)), public key (base64): \(info.publicKey.base64EncodedString())")
@@ -219,7 +220,7 @@ enum ECDHDemo {
         log.add("client: challenge \(challenge.hex)")
 
         // The server: a one-time pair, agree, derive per direction, seal.
-        let serverPair = P256KeyPair()
+        let serverPair = P256KeyPair(publicKeyEncoding: ECDHContract.p256PublicKeyEncoding)
         log.add("server: one-time public key \(serverPair.publicKey.hex)")
         let serverAgreement = try serverPair.agree(with: info.publicKey)
         func derive(_ agreement: P256KeyAgreement, who: String, purpose: String) -> SymmetricKey {
@@ -247,7 +248,7 @@ enum ECDHDemo {
         let replyKey = derive(serverAgreement, who: "server", purpose: ECDHContract.recipientToSender)
         let payload = ECDHContract.payload(senderPublicKey: serverPair.publicKey, sealed: sealed, suite: suite)
         describe(
-            payload, plaintext: plaintext, publicKeyByteCount: P256KeyPair.publicKeyByteCount,
+            payload, plaintext: plaintext, publicKeyByteCount: ECDHContract.p256PublicKeyEncoding.byteCount,
             identifier: identifier, challenge: challenge, log: log
         )
 

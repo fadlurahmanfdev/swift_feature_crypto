@@ -11,7 +11,8 @@ import Foundation
 /// The library has no key ID. Whether a key has one, how wide it is and how it
 /// travels to the other party is your contract.
 public struct P256AgreementKeyInfo: Sendable, Equatable {
-    /// The 65-byte SEC 1 uncompressed public key, the first byte `0x04`.
+    /// The public key in the form of the configuration: 65 bytes (SEC 1
+    /// uncompressed, the first byte `0x04`) or 91 bytes (SubjectPublicKeyInfo).
     public let publicKey: Data
 
     /// How the private key is protected on this device.
