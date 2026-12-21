@@ -16,4 +16,7 @@ import Foundation
 enum AESContract {
     /// The label of the AES demo flow. It goes into the authenticated data.
     static let demoLabel = "example/v1/aes-demo"
+
+    /// The ID of the demo key. It goes into the payload header and the authenticated data.
+    static let demoKeyID: UInt32 = 1
 }

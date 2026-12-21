@@ -13,6 +13,7 @@ import Foundation
 struct KeychainWrappingKeyVault: WrappingKeyVault {
     static let ed25519Name = "ed25519"
     static let ecdsaName = "ecdsa-p256"
+    static let ecdhP256Name = "ecdh-p256"
     static let wrappingKeyName = "wrapping-key"
 
     let tag: Data

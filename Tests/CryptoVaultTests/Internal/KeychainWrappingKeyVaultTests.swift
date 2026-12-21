@@ -10,6 +10,8 @@ final class KeychainWrappingKeyVaultTests: XCTestCase {
                        Data("svc.ed25519.wrap".utf8))
         XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.ecdsaName).tag,
                        Data("svc.ecdsa-p256.wrap".utf8))
+        XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.ecdhP256Name).tag,
+                       Data("svc.ecdh-p256.wrap".utf8))
         XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.wrappingKeyName).tag,
                        Data("svc.wrapping-key.wrap".utf8))
     }

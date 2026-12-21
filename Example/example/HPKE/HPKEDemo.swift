@@ -126,12 +126,11 @@ enum HPKEDemo {
 
     private enum DemoError: Error {
         case challengeExpired
-        case shouldHaveFailed
     }
 
-    /// Runs the exchange. With `replay`, the same payload is sent a second time
-    /// and must be rejected.
-    static func run(replay: Bool) throws -> String {
+    /// Runs the exchange: the client seals to the server's one-time public key,
+    /// the server opens.
+    static func run() throws -> String {
         let log = DemoLog("HPKE")
         let identifier = HPKEContract.demoIdentifier
         let server = HPKEServer(log: log)
@@ -143,16 +142,6 @@ enum HPKEDemo {
         let same = received.infoFingerprint == message.infoFingerprint
             && received.aadFingerprint == message.aadFingerprint
         log.add("both sides built the same info and aad: \(same ? "yes" : "no")")
-
-        if replay {
-            log.add("sender: sending the same payload again")
-            do {
-                _ = try server.receive(payload: message.payload, identifier: identifier, challenge: challenge.value)
-                throw DemoError.shouldHaveFailed
-            } catch let error as CryptoVaultError {
-                log.add("replay rejected: \(error). The error does not say why.")
-            }
-        }
 
         return ([log.text, "", "App contract (not in the library):"] + HPKEContract.decisions)
             .joined(separator: "\n")

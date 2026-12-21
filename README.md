@@ -2,7 +2,7 @@
 
 One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself.
 
-It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing**, **RSA key wrapping and signing** and **X25519 key agreement with HKDF**. RSA uses the Security framework, because CryptoKit has no RSA. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
+It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing**, **RSA key wrapping and signing** and **X25519 and P-256 key agreement with HKDF**. RSA uses the Security framework, because CryptoKit has no RSA. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
 
 ## Flow and contract
 
@@ -22,9 +22,9 @@ Each layer uses only the layers below it.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey`, `P256AgreementKey` | The scheme's flow and the life of one key |
 | Key custody | `WrappingKey`, `KeychainDataStore` | Where key bytes live and how they are protected at rest |
-| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `P256KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
 
 ## Install
 
@@ -222,6 +222,31 @@ What your app decides:
 
 `Example/example/ECDH/ECDHContract.swift` shows one app's contract, and `ECDHDemo.swift` runs both roles with the library.
 
+### P-256 key agreement
+
+The Secure Enclave holds P-256 keys only, so a party that needs a key agreement key in the enclave uses P-256. `P256KeyPair` is a one-time key pair in memory with the same shape as `X25519KeyPair`. `P256AgreementKey` is a key that stays: it is created inside the Secure Enclave, kept as an opaque blob in the Keychain (this device only), and agrees as often as you call it.
+
+```swift
+let key = try P256AgreementKey(configuration: P256AgreementConfiguration(
+    service: "com.example.agreement", requireHardware: false
+))
+let info = try key.keyInfo() ?? key.generateKey()   // give info.publicKey (65 bytes) to the other party
+
+let pair = P256KeyPair()                            // the other party, with a one-time key
+let theirs = try pair.agree(with: info.publicKey).deriveKey(salt: salt, info: infoBytes)
+let ours = try key.agree(with: pair.publicKey).deriveKey(salt: salt, info: infoBytes)
+```
+
+What the library does:
+- It accepts a peer key only as an uncompressed SEC 1 point of 65 bytes that is on the curve, and throws `CryptoVaultError.keyAgreementFailed` for every failure.
+- A `P256KeyPair` agrees once. A `P256AgreementKey` agrees many times and reports `KeyProtection.hardware`, or `.software` where there is no Secure Enclave.
+- It derives each key with HKDF-SHA256 and passes `salt` and `info` unchanged.
+- A lost or invalidated key throws `CryptoVaultError.keyUnavailable`.
+
+What your app decides is the same as for X25519, plus the service name, `requireHardware`, and how the public key is registered and rotated. A key that stays on one side gives forward secrecy only if the other side uses a one-time key.
+
+`ECDHDemo.secureEnclave()` in the example runs the client with a `P256AgreementKey` and the server with a one-time `P256KeyPair`.
+
 ## Protecting keys with the Secure Enclave
 
 The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 seed or an RSA key. To keep such a key safe at rest, the Secure Enclave holds a P-256 wrapping key and your key is encrypted by it. Only the wrapped bytes are stored.
@@ -232,6 +257,7 @@ The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 
 | AES-256 key | Wrapped by a Secure Enclave key (`WrappingKey`), the wrapped bytes saved by `KeychainDataStore` |
 | Ed25519 seed | Wrapped by a Secure Enclave key (`Ed25519Signer` does it) |
 | X25519 key pair | In memory, for one exchange |
+| P-256 agreement key | Inside the Secure Enclave, as an opaque blob (`P256AgreementKey`) |
 
 Where there is no Secure Enclave (the Simulator, some devices), the wrapping key is a non-extractable software key and the library reports `KeyProtection.software`.
 

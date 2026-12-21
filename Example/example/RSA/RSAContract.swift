@@ -23,12 +23,14 @@ enum RSAContract {
     /// message.
     static let version: UInt8 = 0x01
 
-    /// Names the keys in the Keychain. One service holds one signing key and
-    /// one unwrapping key, in separate slots.
-    static let serverService = "com.example.rsa-server"
+        /// Only the mobile client keeps its keys in the Keychain. The server keys
+    /// are variables.
     static let deviceService = "com.example.rsa-device"
-    static let otherService = "com.example.rsa-other"
-    static let lostService = "com.example.rsa-lost"
+
+    /// The size of the in-memory keys of the software flows. Smaller than the
+    /// goal of 3072 so that the demo does not wait, and above the 2048 minimum
+    /// this app accepts from a peer.
+    static let softwareModulusBitCount = 2048
 
     /// The key IDs this app gives its parties. Four bytes is this app's choice.
     static let serverKeyID: UInt32 = 1

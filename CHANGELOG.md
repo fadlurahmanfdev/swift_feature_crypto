@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- `P256KeyPair`, `P256AgreementKey`, `P256KeyAgreement`, `P256AgreementConfiguration` and `P256AgreementKeyInfo`: P-256 key agreement with HKDF-SHA256 for either party. `P256KeyPair` is a one-time pair in memory that agrees once. `P256AgreementKey` is created inside the Secure Enclave, keeps an opaque blob in the Keychain (this device only) and agrees many times. Where there is no Secure Enclave it uses a software key wrapped by a non-extractable key and reports `KeyProtection.software`. Both accept a peer key only as an uncompressed SEC 1 point on the curve and throw `CryptoVaultError.keyAgreementFailed` for every failure. The wrapping key tag `<service>.ecdh-p256.wrap` is fixed.
+- `Vectors/ecdh-p256-v1.json` (the RFC 5903 256-bit group, keys derived with OpenSSL and checked from both sides, rejected peer keys) and its tests.
+- Example app: the feature screen lists the algorithms (AES-GCM, RSA, Ed25519, ECDSA P-256, ECDH and HKDF, HPKE), and each algorithm lists its demos. Every algorithm has a software demo where all keys are variables, and, except HPKE, a Secure Enclave demo where the mobile client key is protected by an enclave P-256 key and the server key stays a variable. The RSA demos sign a login that the server verifies and wrap an AES key both ways. The ECDH enclave demo uses `P256AgreementKey` on the client.
 - `RSAKeyWrapper` and `RSAUnwrappingKey`: RSA-OAEP key transport with SHA-256, MGF1 with SHA-256 and an empty label, for either party. `RSAKeyWrapper.wrap` takes a 256-bit key and a public key and returns as many bytes as the modulus. `RSAUnwrappingKey` creates the key and unwraps. A wrong length, bad padding, a wrong unwrapped length and a changed byte all throw `CryptoVaultError.decryptionFailed`.
 - `RSASigner` and `RSAVerifier`: RSA-PSS signatures with SHA-256, MGF1 with SHA-256 and a 32-byte salt, for either party. The signer signs the caller's bytes unchanged and checks each signature before returning it. The verifier checks the key, the signature length and the signature, and throws `CryptoVaultError.verificationFailed` for every failure. There is no PKCS#1 v1.5 path.
 - `RSAKeyConfiguration`, `RSAModulusPolicy`, `RSAPublicKeyEncoding` and `RSAKeyInfo`. The service, `requireHardware`, the user authentication level, the modulus policy and the public key encoding are required parameters with no default. The key tries 3072 bits first, falls back to 2048 only under `allow2048Fallback`, and reports the real size and protection level.
@@ -50,5 +53,6 @@
 - Sources moved to `Sources/CryptoVault` with `API`, `Model`, `Exception`, `Configuration` and `Internal` folders. The example app is now `Example/`.
 
 ### Removed
+- The rejected-case demos of the example app (AES wrong key, AES key rejected cases, ECDSA, RSA wrap and RSA signature rejected cases, HPKE replay) and the flat feature list. The failure cases stay in the unit tests. `Ed25519Contract` no longer has `LoginSignedMessage`, and `ECDSAContract` no longer has the strict format and the twin forms.
 - The `CryptoVault` class (Secure Enclave key agreement and Keychain helpers), `KeyError`, and the old Xcode framework project.
 - The old ECDH hybrid `encrypt` / `decrypt` and `generateDataEncryptionKey` from `CryptoVault`. HPKE will replace them later.
