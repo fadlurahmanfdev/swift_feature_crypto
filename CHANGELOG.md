@@ -38,6 +38,7 @@
 - Example app features: AES-GCM round trip and Ed25519 signing. `Example/example/AppContract.swift` shows an app-owned contract (service name, key ID, size limit, freshness window, signed-message layout, label, payload envelope).
 
 ### Changed
+- Source and test files moved into a folder per scheme (`AES`, `Ed25519`, `ECDSA`, `ECDH`, `HPKE`, `RSA`, `KeyCustody`) inside `API/`, `Configuration/`, `Model/` and `Tests/CryptoVaultTests/API/`. No type, name or behavior changed. The key wrapping and storage types (`WrappingKey`, `KeyWrapper`, `SecureDataStore`, `KeychainDataStore`) are in `KeyCustody`.
 - `KeychainSeedVault` and `KeychainECDSAKeyStore` create, wrap, unwrap and delete their wrapping key through the new internal `WrappingKeyVault`, and `KeychainRecordStore` stores through `KeychainDataStore`. The hardware or software choice exists once. Keychain tags and the stored record layout are unchanged, so existing keys keep working.
 - `StoredKeyRecord` takes the public key length as a parameter (32 for Ed25519, 65 for ECDSA) and calls its key bytes `keyData`. The stored Ed25519 layout is unchanged. The Keychain item code moved to `KeychainRecordStore`, shared by the Ed25519 and ECDSA vaults.
 - The doc comments of `KeyProtection` and `CryptoVaultError` cover both signing schemes.

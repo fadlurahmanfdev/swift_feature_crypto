@@ -42,6 +42,8 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 | Key custody | `WrappingKey`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |
 
+Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/RSASigner.swift`. A new scheme adds its own folder. Types shared by several schemes (`KeyProtection`, `UserAuthentication`, `DataAccessibility`) stay at the root of `Model/`, and `Internal/` stays flat.
+
 ## SOLID in this package
 
 - Single responsibility: a type does one job. `WrappingKey` protects bytes, `KeychainDataStore` keeps bytes, `AESGCMCipher` encrypts. A vault that signs, wraps and stores is three types.
