@@ -107,7 +107,7 @@ enum RSAContract {
         [
             "Public key: SubjectPublicKeyInfo (DER). Signature: as long as the modulus. Size policy: 3072 bits, 2048 allowed as a fallback",
             "Labels: \(enrollLabel); \(loginLabel); \(replyLabel)",
-            "Signed message: label, key ID, identifier, challenge, timestamp, each length-prefixed (the layout of ECDSAContract)",
+            "Signed message: label, key ID, identifier, challenge, timestamp, each length-prefixed (the layout of SignedMessage)",
             "Payload: version \(version), key ID (4 bytes), signature",
             "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier and the label",
             "Freshness: timestamp within \(Int(freshnessWindow)) seconds of the registry clock",
@@ -121,12 +121,12 @@ enum RSAContract {
 // MARK: - Signed message and payload
 
 extension RSAContract {
-    /// The bytes that get signed. The layout is the one `ECDSAContract` uses,
-    /// with this contract's labels, so both sides build the same bytes.
+    /// The bytes that get signed. The layout is `SignedMessage`, with this
+    /// contract's labels, so both sides build the same bytes.
     static func message(
         label: String, keyID: UInt32, identifier: Data, challenge: Data, timestamp: Date
     ) -> Data {
-        ECDSAContract.message(
+        SignedMessage.build(
             label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
     }

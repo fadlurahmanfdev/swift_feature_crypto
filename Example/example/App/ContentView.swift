@@ -155,14 +155,14 @@ struct ContentView: View {
         do {
             let text: String
             switch feature.code {
-            case .aesHappy: text = try Demos.aesHappy()
-            case .aesWrongKey: text = try Demos.aesWrongKey()
+            case .aesHappy: text = try AESDemo.happy()
+            case .aesWrongKey: text = try AESDemo.wrongKey()
             case .aesWrapped: text = try WrappedKeyDemo.run()
             case .aesWrappedRejected: text = try WrappedKeyDemo.rejected()
-            case .ed25519SignVerify: text = try Demos.ed25519SignVerify()
-            case .ecdsaSignVerify: text = try Demos.ecdsaSignVerify()
-            case .ecdsaRejected: text = try Demos.ecdsaRejected()
-            case .ecdh: text = try Demos.ecdh()
+            case .ed25519SignVerify: text = try Ed25519Demo.signAndVerify()
+            case .ecdsaSignVerify: text = try ECDSADemo.signAndVerify()
+            case .ecdsaRejected: text = try ECDSADemo.rejectedSignatures()
+            case .ecdh: text = try ECDHDemo.run()
             case .rsaWrap:
                 runInBackground(feature) { try RSADemo.wrap() }
                 return
@@ -181,7 +181,7 @@ struct ContentView: View {
                     result = FeatureResult(title: feature.title, description: "HPKE needs iOS 17 or later.")
                     return
                 }
-                text = try feature.code == .hpke ? Demos.hpke() : Demos.hpkeReplay()
+                text = try HPKEDemo.run(replay: feature.code == .hpkeReplay)
             }
             result = FeatureResult(title: feature.title, description: text)
         } catch {

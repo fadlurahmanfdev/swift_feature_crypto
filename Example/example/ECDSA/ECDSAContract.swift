@@ -83,13 +83,9 @@ enum ECDSAContract {
         challenge: Data,
         timestamp: Date
     ) -> Data {
-        var data = Data()
-        append(Data(label.utf8), to: &data)
-        append(keyID, to: &data)
-        append(identifier, to: &data)
-        append(challenge, to: &data)
-        append(UInt64(max(0, timestamp.timeIntervalSince1970)), to: &data)
-        return data
+        SignedMessage.build(
+            label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
+        )
     }
 
     /// What the device sends: `| version (1) | keyID (4) | signature (rest) |`.
@@ -127,11 +123,6 @@ enum ECDSAContract {
             try P256.Signing.ECDSASignature(rawRepresentation: raw.prefix(32) + Data(half)).derRepresentation
         }
         return (try encode(low), try encode(high))
-    }
-
-    private static func append(_ field: Data, to data: inout Data) {
-        append(UInt32(field.count), to: &data)
-        data.append(field)
     }
 
     private static func append<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
