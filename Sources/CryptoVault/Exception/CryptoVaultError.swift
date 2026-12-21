@@ -18,10 +18,11 @@ public enum CryptoVaultError: Error, Equatable {
     /// programmer mistake, not a data failure.
     case invalidKey
 
-    /// Decryption failed. This is the only error `AESGCMCipher.decrypt` and
-    /// `HPKEKeyPair.open` throw. It does not say why: a short input, a wrong
-    /// key, a wrong `aad` or `info` and a changed byte all look the same to
-    /// the caller.
+    /// Decryption failed. This is the only error `AESGCMCipher.decrypt`,
+    /// `HPKEKeyPair.open` and the input checks of `RSAUnwrappingKey.unwrap`
+    /// throw. It does not say why: a short input, a wrong key, a wrong `aad` or
+    /// `info`, bad padding, a wrong unwrapped length and a changed byte all look
+    /// the same to the caller.
     case decryptionFailed
 
     // MARK: Shared
@@ -30,11 +31,11 @@ public enum CryptoVaultError: Error, Equatable {
     /// message size limit below 1.
     case invalidConfiguration
 
-    // MARK: Signing (Ed25519 and ECDSA P-256)
+    // MARK: Signing (Ed25519, ECDSA P-256 and RSA)
 
     /// The message is larger than the configured `maximumMessageByteCount`
-    /// (`Ed25519Configuration` or `ECDSAConfiguration`). Sign a digest of large
-    /// data instead of the data.
+    /// (`Ed25519Configuration`, `ECDSAConfiguration`) or the `RSASigner` limit.
+    /// Sign a digest of large data instead of the data.
     case messageTooLarge
 
     /// This signer's service already holds a key of its scheme. A key is never overwritten
@@ -55,20 +56,23 @@ public enum CryptoVaultError: Error, Equatable {
     case signingFailed
 
     /// The Keychain or the Security framework refused to store or delete the
-    /// key material.
+    /// key material, or could not generate an RSA key of the size the modulus
+    /// policy allows.
     case storageFailed
 
     /// The signature did not verify. This is the only error
-    /// `Ed25519Verifier.verify` and `ECDSAVerifier.verify` throw. It does not
-    /// say why: a wrong length, a bad encoding, a bad point, a wrong key, a
-    /// twin signature refused by the policy and a changed byte look the same.
+    /// `Ed25519Verifier.verify`, `ECDSAVerifier.verify` and `RSAVerifier.verify`
+    /// throw. It does not say why: a wrong length, a bad encoding, a bad point,
+    /// a wrong key, a twin signature refused by the policy, a public key out of
+    /// range and a changed byte look the same.
     case verificationFailed
 
     // MARK: Key wrapping
 
-    /// Wrapping failed. This is the only error `KeyWrapper.wrap` and
-    /// `WrappingKey.wrap` throw. It does not say why: a public key of the
-    /// wrong length, a point that is not on the curve, a compressed point and a
+    /// Wrapping failed. This is the only error `KeyWrapper.wrap`,
+    /// `WrappingKey.wrap` and `RSAKeyWrapper.wrap` throw. It does not say why:
+    /// a public key of the wrong length, a point that is not on the curve, an
+    /// RSA key that is too small, too large or has another exponent, and a
     /// failure of the Security framework look the same.
     case wrappingFailed
 

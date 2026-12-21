@@ -16,6 +16,10 @@ enum FeatureType: Hashable {
     case ecdh
     case hpke
     case hpkeReplay
+    case rsaWrap
+    case rsaWrapRejected
+    case rsaSignVerify
+    case rsaSignRejected
 }
 
 struct Feature: Hashable, Identifiable {

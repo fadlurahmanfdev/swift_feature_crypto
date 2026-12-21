@@ -2,7 +2,7 @@
 
 One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself.
 
-It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing** and **X25519 key agreement with HKDF**. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
+It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing**, **RSA key wrapping and signing** and **X25519 key agreement with HKDF**. RSA uses the Security framework, because CryptoKit has no RSA. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
 
 ## Flow and contract
 
@@ -22,9 +22,9 @@ Each layer uses only the layers below it.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App | Your code, `Example/example/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `Ed25519Signer`, `ECDSASigner` | The scheme's flow and the life of one key |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
 | Key custody | `WrappingKey`, `KeychainDataStore` | Where key bytes live and how they are protected at rest |
-| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
 
 ## Install
 
@@ -131,6 +131,63 @@ What your app decides:
 
 `Example/example/ECDSAContract.swift` shows one app's contract, and `ECDSADemo.swift` runs enrollment, login and a role swap with the library, with a log line for each step.
 
+## RSA key wrapping and signing
+
+Use RSA when an existing peer requires it. Prefer HPKE for encryption, and Ed25519 or ECDSA P-256 for signatures, when both sides support them. RSA does two jobs here. It wraps a 256-bit AES key with OAEP, and it signs with PSS. It never encrypts user data: wrap a fresh AES key and encrypt the data with `AESGCMCipher`.
+
+```swift
+// You choose every value. There is no default.
+let configuration = RSAKeyConfiguration(
+    service: "com.example.server-key",
+    requireHardware: false,
+    userAuthentication: .none,
+    modulus: .allow2048Fallback,
+    publicKeyEncoding: .subjectPublicKeyInfo
+)
+
+// Key transport. The holder of the private key creates it and shares the public key.
+let unwrappingKey = try RSAUnwrappingKey(configuration: configuration)
+let info = try unwrappingKey.generateKey()       // share info.publicKey, info.modulusBitCount, info.protection
+
+// Any party that holds the public key wraps a fresh AES key and seals the data with it.
+let aesKey = AESGCMCipher.generateKey()
+let sealed = try AESGCMCipher.encrypt(data, using: aesKey, authenticating: aad)
+let wrapped = try RSAKeyWrapper.wrap(aesKey, publicKey: info.publicKey, encoding: .subjectPublicKeyInfo)
+
+// The holder unwraps the key, then opens the data.
+let key = try unwrappingKey.unwrap(wrapped)
+let opened = try AESGCMCipher.decrypt(sealed, using: key, authenticating: aad)
+
+// Signatures use another key in another slot.
+let signer = try RSASigner(configuration: configuration, maximumMessageByteCount: 4_096)
+let signingInfo = try signer.generateKey()
+let signature = try signer.sign(messageBytes)
+try RSAVerifier.verify(signature, for: messageBytes, publicKey: signingInfo.publicKey, encoding: .subjectPublicKeyInfo)
+```
+
+What the library does:
+- It fixes the suite. OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt. The public exponent is 65537. You supply no label, hash or salt. `RSAVectorTests` pins these parameters against OpenSSL, because Apple does not document them.
+- It creates a 3072-bit key. Under `allow2048Fallback` it tries 2048 bits when 3072 fails, and it never goes lower. The real size is in `RSAKeyInfo.modulusBitCount`.
+- The Secure Enclave cannot hold an RSA key. The library creates the key in software, encrypts the private key with a P-256 key and keeps only the wrapped bytes in the Keychain (this device only, unlocked only, never synced). The P-256 key lives in the Secure Enclave where there is one, and the key reports `KeyProtection.hardwareWrapped`. Otherwise it reports `.software`. The private key is plain bytes in memory for one call.
+- It checks every public key: strict DER in the encoding you name, an odd modulus of 2048 to 4096 bits and the exponent 65537. A key that fails is refused.
+- `RSAKeyWrapper.wrap` takes a 256-bit key only and returns as many bytes as the modulus. `RSAUnwrappingKey.unwrap` requires that length and a 32-byte result.
+- A bad length, bad padding, a wrong unwrapped length and a changed byte all throw `decryptionFailed`. `RSAVerifier.verify` throws `verificationFailed` for every failure, and `RSAKeyWrapper.wrap` throws `wrappingFailed`.
+- `RSASigner` signs the bytes as given and checks each signature before it returns it. PSS is randomized, so two signatures of one message differ and both verify.
+- The signing key and the unwrapping key live in separate slots, so one RSA key never does both jobs. A key is never overwritten.
+- There is no PKCS#1 v1.5 path. A v1.5 signature does not verify.
+
+What your app decides:
+- The public key encoding, the modulus policy, `requireHardware` and whether each use asks the user.
+- Where the public key comes from. Take it from a registry or a pinned value, never from the message it protects.
+- The envelope around the wrapped key, a version and a key ID, and the `aad` for the AES step. OAEP takes no context, so bind the label, the key ID and your identifiers through `aad`.
+- The signed-message layout, the label per flow, the challenge, the freshness window, the replay rule and the size limit.
+- Which key sizes and protection levels a peer may use. The protection level is the device's claim.
+- Rotation, revocation and what to do after `keyUnavailable`.
+
+`generateKey` takes up to a few seconds on a phone, so call it once, off the main thread. RSA has no forward secrecy: a later leak of the private key opens every wrapped key that was recorded.
+
+`Example/example/RSAContract.swift` shows one app's contract, and `RSADemo.swift` runs both parties with a log line for each step.
+
 ## X25519 key agreement
 
 Both parties of an exchange use the same two types. The library does not know who is the sender and who is the recipient.
@@ -231,7 +288,7 @@ What your app decides:
 - **No replay protection, ordering or sender identity.** Put a message ID or sequence number in `aad` or in the signed bytes.
 - **No large data.** Do not encrypt a large file as one message, and sign a digest of large data.
 - **No memory wiping.** Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the narrowest scope.
-- **Key loss.** A reinstall, a restore or a lost Secure Enclave key makes an Ed25519 or ECDSA key unrecoverable. `sign` then throws `keyUnavailable`. Create a new key and register its public key again. The same holds for a wrapping key: every secret it wrapped is gone, so never keep data whose only copy is encrypted under such a secret.
+- **Key loss.** A reinstall, a restore or a lost Secure Enclave key makes an Ed25519, ECDSA or RSA key unrecoverable. `sign` or `unwrap` then throws `keyUnavailable`. Create a new key and register its public key again. The same holds for a wrapping key: every secret it wrapped is gone, so never keep data whose only copy is encrypted under such a secret.
 - **A wrapped key is plain after unwrapping.** The Secure Enclave protects a wrapped key at rest, not while it is in memory.
 - **Wrapped bytes carry no context.** Apple's ECIES takes no associated data, so the library cannot bind a wrapped key to a record or a label. Your app does it.
 - **Wrapped bytes open on Apple platforms only.** A server cannot unwrap them.

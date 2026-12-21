@@ -253,3 +253,116 @@ struct InMemoryDataStore: SecureDataStore {
         backing.items["\(service)/\(account)"] = nil
     }
 }
+
+/// An `RSAKeyVault` that keeps the record in memory and wraps the private key
+/// with a real ECIES key (a software EC key that lives in memory only). It
+/// tests the RSA types without the Keychain. `create` takes the private key as
+/// a parameter, so a test can also install a known key, such as a vector.
+final class InMemoryRSAKeyVault: RSAKeyVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private let wrapping: InMemoryWrappingKeyVault
+    private var stored: StoredRSAKeyRecord?
+
+    init(hardwareAvailable: Bool = false) {
+        self.wrapping = InMemoryWrappingKeyVault(hardwareAvailable: hardwareAvailable)
+    }
+
+    func record() throws -> StoredRSAKeyRecord? {
+        lock.lock(); defer { lock.unlock() }
+        return stored
+    }
+
+    func create(
+        privateKey: Data,
+        publicKey: Data,
+        requireHardware: Bool,
+        authentication: UserAuthentication
+    ) throws -> StoredRSAKeyRecord {
+        lock.lock(); defer { lock.unlock() }
+        guard stored == nil else { throw CryptoVaultError.keyAlreadyExists }
+
+        let info = try wrapping.create(requireHardware: requireHardware, authentication: authentication)
+        let record = StoredRSAKeyRecord(
+            protection: info.wrappedSecretProtection,
+            publicKey: publicKey,
+            keyData: try wrapping.wrap(privateKey)
+        )
+        stored = record
+        return record
+    }
+
+    func privateKey() throws -> Data {
+        lock.lock(); defer { lock.unlock() }
+        guard let stored else { throw CryptoVaultError.keyUnavailable }
+        return try wrapping.unwrap(stored.keyData)
+    }
+
+    func remove() throws {
+        lock.lock(); defer { lock.unlock() }
+        stored = nil
+        try wrapping.remove()
+    }
+
+    /// Simulates a lost or invalidated wrapping key (reinstall, restore).
+    func loseWrappingKey() {
+        try? wrapping.remove()
+    }
+
+    /// Stores a record whose public key belongs to another key.
+    func replacePublicKey(with publicKey: Data) {
+        lock.lock(); defer { lock.unlock() }
+        guard let record = stored else { return }
+        stored = StoredRSAKeyRecord(protection: record.protection, publicKey: publicKey, keyData: record.keyData)
+    }
+}
+
+enum RSATestSupport {
+    static func configuration(
+        service: String = "test",
+        modulus: RSAModulusPolicy = .require3072,
+        encoding: RSAPublicKeyEncoding = .subjectPublicKeyInfo
+    ) -> RSAKeyConfiguration {
+        RSAKeyConfiguration(
+            service: service,
+            requireHardware: false,
+            userAuthentication: .none,
+            modulus: modulus,
+            publicKeyEncoding: encoding
+        )
+    }
+
+    static func unwrappingKey(
+        vault: InMemoryRSAKeyVault = InMemoryRSAKeyVault(),
+        encoding: RSAPublicKeyEncoding = .subjectPublicKeyInfo
+    ) throws -> RSAUnwrappingKey {
+        try RSAUnwrappingKey(configuration: configuration(encoding: encoding), vault: vault)
+    }
+
+    static func signer(
+        vault: InMemoryRSAKeyVault = InMemoryRSAKeyVault(),
+        encoding: RSAPublicKeyEncoding = .subjectPublicKeyInfo,
+        maximumMessageByteCount: Int = 4_096
+    ) throws -> RSASigner {
+        try RSASigner(
+            configuration: configuration(encoding: encoding),
+            maximumMessageByteCount: maximumMessageByteCount,
+            vault: vault
+        )
+    }
+
+    /// A vault that holds a known private key, such as a vector.
+    static func vault(privatePKCS1: Data, publicPKCS1: Data) throws -> InMemoryRSAKeyVault {
+        let vault = InMemoryRSAKeyVault()
+        _ = try vault.create(
+            privateKey: privatePKCS1, publicKey: publicPKCS1, requireHardware: false, authentication: .none
+        )
+        return vault
+    }
+
+    /// A signature that the library must never accept: PKCS#1 v1.5, made with
+    /// the Security framework.
+    static func v15Signature(_ message: Data, privatePKCS1: Data) -> Data? {
+        guard let key = RSASuite.privateKey(pkcs1: privatePKCS1) else { return nil }
+        return SecKeyCreateSignature(key, .rsaSignatureMessagePKCS1v15SHA256, message as CFData, nil) as Data?
+    }
+}

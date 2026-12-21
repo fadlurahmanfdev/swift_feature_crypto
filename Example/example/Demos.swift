@@ -21,6 +21,8 @@ enum Demos {
         let log = DemoLog("AES")
         let envelope = DemoEnvelope(label: AppContract.demoAESLabel)
         let key = AESGCMCipher.generateKey()
+        let bytes = key.withUnsafeBytes { Data($0) }
+        log.add("base64 aes key encoded: \(bytes.base64EncodedString())")
         let context = Data("demo-record-1".utf8)
         let plaintext = Data("P4ssw0rd".utf8)
 
@@ -28,6 +30,7 @@ enum Demos {
         log.add("aad: version 1, key ID 1, label \(AppContract.demoAESLabel), context demo-record-1")
 
         let payload = try envelope.seal(plaintext, using: key, keyID: 1, context: context)
+
         log.add("payload: \(payload.count) bytes = header 5 + nonce 12 + ciphertext \(plaintext.count) + tag 16")
         log.add("nonce: \(payload.subdata(in: 5..<17).hex)")
 

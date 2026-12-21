@@ -37,10 +37,10 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 
 | Layer | Types | Owns |
 |-------|-------|------|
-| App (the Example only) | `AppContract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
-| Schemes with key custody | `Ed25519Signer`, `ECDSASigner` | The scheme's flow and the life of one key |
+| App (the Example only) | `AppContract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey` | The scheme's flow and the life of one key |
 | Key custody | `WrappingKey`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
-| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |
 
 ## SOLID in this package
 
@@ -55,7 +55,7 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 - The Secure Enclave holds P-256 keys only, created inside the chip and never exported. It cannot hold an AES key, an Ed25519 seed or an RSA key. Use the enclave key directly when the job is P-256 signing or agreement. For every other key, wrap it with an enclave P-256 key and store only the wrapped bytes.
 - A device without a Secure Enclave gets a non-extractable software wrapping key and the level `KeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
 - A user authentication level needs the enclave. A software key cannot ask the user, so creation fails with `hardwareUnavailable`.
-- Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` pins them.
+- Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`, `<service>.rsa-signing.wrap`, `<service>.rsa-unwrapping.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` and `StoredRSAKeyRecordTests.testTheWrappingKeyTagsAreFixed` pin them.
 - Keychain items stay on this device and never sync. The library offers no weaker level.
 - A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.
 - Every wrapping call has its other half public: `KeyWrapper.wrap` for any party with the public key, `WrappingKey.unwrap` for the holder of the private key.

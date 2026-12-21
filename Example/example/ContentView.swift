@@ -77,10 +77,35 @@ struct ContentView: View {
             icon: "arrow.triangle.2.circlepath",
             code: .hpkeReplay
         ),
+        Feature(
+            title: "RSA: wrap a key",
+            description: "Wrap an AES key with OAEP, unwrap it, then swap roles",
+            icon: "lock.doc",
+            code: .rsaWrap
+        ),
+        Feature(
+            title: "RSA: key wrap, rejected cases",
+            description: "Another key, changed bytes, wrong label, small key, replay and a lost key",
+            icon: "lock.trianglebadge.exclamationmark",
+            code: .rsaWrapRejected
+        ),
+        Feature(
+            title: "RSA: sign and verify",
+            description: "Enroll a key, log in with PSS, then swap roles",
+            icon: "signature",
+            code: .rsaSignVerify
+        ),
+        Feature(
+            title: "RSA: rejected signatures",
+            description: "Change a byte, use another key, try PKCS#1 v1.5, replay a challenge",
+            icon: "xmark.shield",
+            code: .rsaSignRejected
+        ),
     ]
     
     @State private var domainState: String = "-"
     @State private var result: FeatureResult?
+    @State private var isRunning = false
     
     var body: some View {
         NavigationStack {
@@ -94,6 +119,14 @@ struct ContentView: View {
             }
             .navigationTitle("Features")
             .navigationBarTitleDisplayMode(.large)
+            .overlay {
+                if isRunning {
+                    ProgressView("Working. RSA key generation takes a moment.")
+                        .padding(20)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+            .disabled(isRunning)
             .sheet(item: $result) { result in
                 FeatureResultSheet(result: result)
                     .presentationDetents([.medium])
@@ -102,6 +135,22 @@ struct ContentView: View {
         }
     }
     
+    /// RSA key generation takes up to a few seconds, so these flows run off the
+    /// main thread and the screen stays responsive.
+    private func runInBackground(_ feature: Feature, _ work: @escaping @Sendable () throws -> String) {
+        isRunning = true
+        Task {
+            let outcome = await Task.detached { Result { try work() } }.value
+            isRunning = false
+            switch outcome {
+            case .success(let text):
+                result = FeatureResult(title: feature.title, description: text)
+            case .failure(let error):
+                result = FeatureResult(title: feature.title, description: "Error: \(error)")
+            }
+        }
+    }
+
     private func handle(_ feature: Feature) {
         do {
             let text: String
@@ -114,6 +163,18 @@ struct ContentView: View {
             case .ecdsaSignVerify: text = try Demos.ecdsaSignVerify()
             case .ecdsaRejected: text = try Demos.ecdsaRejected()
             case .ecdh: text = try Demos.ecdh()
+            case .rsaWrap:
+                runInBackground(feature) { try RSADemo.wrap() }
+                return
+            case .rsaWrapRejected:
+                runInBackground(feature) { try RSADemo.wrapRejected() }
+                return
+            case .rsaSignVerify:
+                runInBackground(feature) { try RSADemo.signAndVerify() }
+                return
+            case .rsaSignRejected:
+                runInBackground(feature) { try RSADemo.signRejected() }
+                return
             case .hpke, .hpkeReplay:
                 // CryptoKit HPKE needs iOS 17, and the app still targets iOS 16.
                 guard #available(iOS 17.0, macOS 14.0, *) else {
