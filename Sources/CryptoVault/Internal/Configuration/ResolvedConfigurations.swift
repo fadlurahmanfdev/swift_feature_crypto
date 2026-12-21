@@ -47,3 +47,19 @@ struct ResolvedECDSAConfiguration: Sendable, Equatable {
         self.format = configuration.format
     }
 }
+
+struct ResolvedWrappingKeyConfiguration: Sendable, Equatable {
+    let service: String
+    let requireHardware: Bool
+    let userAuthentication: UserAuthentication
+
+    init(_ configuration: WrappingKeyConfiguration) throws {
+        let byteCount = configuration.service.utf8.count
+        guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount) else {
+            throw CryptoVaultError.invalidConfiguration
+        }
+        self.service = configuration.service
+        self.requireHardware = configuration.requireHardware
+        self.userAuthentication = configuration.userAuthentication
+    }
+}

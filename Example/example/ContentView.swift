@@ -30,6 +30,18 @@ struct ContentView: View {
             code: .aesWrongKey
         ),
         Feature(
+            title: "AES key in the Secure Enclave",
+            description: "Wrap an AES key with a P-256 key, save it, load it and unwrap it",
+            icon: "key.horizontal",
+            code: .aesWrapped
+        ),
+        Feature(
+            title: "AES key: rejected cases",
+            description: "Changed byte, bad public key, wrong key ID and a lost wrapping key",
+            icon: "key.slash",
+            code: .aesWrappedRejected
+        ),
+        Feature(
             title: "Ed25519: sign and verify",
             description: "Sign a message, then verify it with the public key",
             icon: "checkmark.shield",
@@ -96,6 +108,8 @@ struct ContentView: View {
             switch feature.code {
             case .aesHappy: text = try Demos.aesHappy()
             case .aesWrongKey: text = try Demos.aesWrongKey()
+            case .aesWrapped: text = try WrappedKeyDemo.run()
+            case .aesWrappedRejected: text = try WrappedKeyDemo.rejected()
             case .ed25519SignVerify: text = try Demos.ed25519SignVerify()
             case .ecdsaSignVerify: text = try Demos.ecdsaSignVerify()
             case .ecdsaRejected: text = try Demos.ecdsaRejected()

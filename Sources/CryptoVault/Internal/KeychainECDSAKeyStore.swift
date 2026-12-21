@@ -51,10 +51,7 @@ struct KeychainECDSAKeyStore: ECDSAKeyStore {
         case .hardware:
             return try ECDSAKeys.restoreEnclaveKey(record.keyData)
         case .software:
-            guard let wrappingKey = try SecKeyWrapping.loadKey(tag: wrappingKeyTag) else {
-                throw CryptoVaultError.keyUnavailable
-            }
-            var scalar = try SecKeyWrapping.unwrap(record.keyData, with: wrappingKey)
+            var scalar = try wrappingVault.unwrap(record.keyData)
             defer { scalar.resetBytes(in: 0..<scalar.count) }
             guard let key = try? P256.Signing.PrivateKey(rawRepresentation: scalar) else {
                 throw CryptoVaultError.keyUnavailable
@@ -67,15 +64,16 @@ struct KeychainECDSAKeyStore: ECDSAKeyStore {
 
     func remove() throws {
         try store.delete()
-        try SecKeyWrapping.deleteKey(tag: wrappingKeyTag)
+        try wrappingVault.remove()
     }
 
     // MARK: - Software key
 
     private func createSoftware() throws -> StoredKeyRecord {
-        let tag = wrappingKeyTag
-        try SecKeyWrapping.deleteKey(tag: tag)  // an orphan from an earlier failure
-        let wrappingKey = try SecKeyWrapping.makeKey(tag: tag, hardware: false)
+        // The record says `.software` whatever wraps the scalar. The enclave
+        // path above holds the signing key itself and reports `.hardware`.
+        let wrapping = wrappingVault
+        _ = try wrapping.create(requireHardware: false, authentication: .none)
 
         do {
             let privateKey = P256.Signing.PrivateKey()
@@ -85,17 +83,17 @@ struct KeychainECDSAKeyStore: ECDSAKeyStore {
             let record = StoredKeyRecord(
                 protection: .software,
                 publicKey: privateKey.publicKey.x963Representation,
-                keyData: try SecKeyWrapping.wrap(scalar, with: wrappingKey)
+                keyData: try wrapping.wrap(scalar)
             )
             try store.add(record)
             return record
         } catch {
-            try? SecKeyWrapping.deleteKey(tag: tag)
+            try? wrapping.remove()
             throw error
         }
     }
 
-    private var wrappingKeyTag: Data {
-        Data("\(service).ecdsa-p256.wrap".utf8)
+    private var wrappingVault: any WrappingKeyVault {
+        KeychainWrappingKeyVault(service: service, name: KeychainWrappingKeyVault.ecdsaName)
     }
 }

@@ -64,6 +64,19 @@ public enum CryptoVaultError: Error, Equatable {
     /// twin signature refused by the policy and a changed byte look the same.
     case verificationFailed
 
+    // MARK: Key wrapping
+
+    /// Wrapping failed. This is the only error `KeyWrapper.wrap` and
+    /// `WrappingKey.wrap` throw. It does not say why: a public key of the
+    /// wrong length, a point that is not on the curve, a compressed point and a
+    /// failure of the Security framework look the same.
+    case wrappingFailed
+
+    /// The user cancelled or failed the prompt that a `UserAuthentication`
+    /// level asks for. The key is intact: ask again. Do not delete the key or
+    /// treat the secret as lost.
+    case userAuthenticationFailed
+
     // MARK: X25519
 
     /// The key agreement failed. This is the only error

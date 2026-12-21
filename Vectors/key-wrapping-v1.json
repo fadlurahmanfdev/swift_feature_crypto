@@ -1,0 +1,34 @@
+{
+  "description" : "Each `unwrap` entry is a P-256 private key in x963 form (04 | x | y | d), the secret, and a blob wrapped to its public key. The blob was built outside CryptoVault with CryptoKit primitives only: ECDH with a fresh ephemeral key, ANSI X9.63 KDF with SHA-256 and the ephemeral public key as shared info (32 bytes: AES-128 key, then a 16-byte IV), AES-GCM without aad. Layout: ephemeral public key (65) | ciphertext | tag (16). This is the algorithm kSecKeyAlgorithmECIESEncryptionCofactorVariableIVX963SHA256AESGCM documents. Every platform that uses it MUST unwrap each blob to `secret`.",
+  "format" : "CryptoVault key wrapping vectors, version 1. All values are hex.",
+  "unwrap" : [
+    {
+      "name" : "32-byte AES key",
+      "privateKey" : "0445330e48d1eb9922de81be38ccf4b81a30db56c7f38a9b8aa9bb2367fb20c5b2fb01c7b1c338e94f31ab988fe41dcfbd0c59e2a7129d9aac9d5d514996ecca32ff2e3239c2ad10b800564dd37e03d92d572eab53e11cb7826b591418ff244857",
+      "publicKey" : "0445330e48d1eb9922de81be38ccf4b81a30db56c7f38a9b8aa9bb2367fb20c5b2fb01c7b1c338e94f31ab988fe41dcfbd0c59e2a7129d9aac9d5d514996ecca32",
+      "secret" : "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dc",
+      "wrapped" : "04e390dd436a447c059a3d29831740fdbd4f234e6c4812914f91f56dafa9bafa7592ab84622f93894f1f586914de45a9af0d8008e052ac4a11ab02a2c065d292c36d9d5f08bf3c9b41ffc0d71b031540c6c05ee58df418c43443a6bba78f23e179d0b1907b45070f3dc357f85011c1119e"
+    },
+    {
+      "name" : "one byte",
+      "privateKey" : "049ec7e1c7f2c563cf6c9bccf8f58d3fa346b3bc0534aadea1b10024599d560e3f50738b5dcc8b266725db23adc4488180ecfe527eeb96d2dbfbd455d25cbb1b5ababcbc86d4ca238b30d7e193d2af86189fc362d2701f234761aec0cbde5c34ef",
+      "publicKey" : "049ec7e1c7f2c563cf6c9bccf8f58d3fa346b3bc0534aadea1b10024599d560e3f50738b5dcc8b266725db23adc4488180ecfe527eeb96d2dbfbd455d25cbb1b5a",
+      "secret" : "03",
+      "wrapped" : "048bbbb611d92f741e7bc3f4213908fb23f6f0a3d40d1e682502694671a8bd39ed190215a4f5e91575977277e7872e48635bff77baa5a274df17c2b29104960cc4f2e36d9c30d57fbceda0ec21c0a39c7bd7"
+    },
+    {
+      "name" : "empty secret",
+      "privateKey" : "048b230a3a94ff937475bc49d2059925cf94d50b51b9fed8a0549d197f72ca7924047fade82894399c603523664f4d23a233fab9981e613eb8a4d2c44ac8cae39f4f468c7430d19f419a609937f5d0e3cac383c1682479e303ffb29505b1ecd76a",
+      "publicKey" : "048b230a3a94ff937475bc49d2059925cf94d50b51b9fed8a0549d197f72ca7924047fade82894399c603523664f4d23a233fab9981e613eb8a4d2c44ac8cae39f",
+      "secret" : "",
+      "wrapped" : "0469c1b8d925ed36ca1cfad449bd409464a49e725a1b7336e7f5ed2b4a1ea53b278579e13335989724b4ac38fdaa1b90ac1dfd1fa9b7a967143337b158c54a52e0c5c55bd20e2070c3c46c4d8af4e85c9a"
+    },
+    {
+      "name" : "64-byte secret",
+      "privateKey" : "0431bf2b5113fc01bd2282bc6c4dc2caecc38ebe37f233461dcdfa79ce8221e000df6dfaa9f404c7a52ea4bab307b86f564151e96b6a0dc346ea38152efb51b1ef948e0ab1d1f295d10aa21918aab0ab7c12c90d3b3f7ab699b8e92d946c732d8b",
+      "publicKey" : "0431bf2b5113fc01bd2282bc6c4dc2caecc38ebe37f233461dcdfa79ce8221e000df6dfaa9f404c7a52ea4bab307b86f564151e96b6a0dc346ea38152efb51b1ef",
+      "secret" : "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bc",
+      "wrapped" : "04ee9c99c81ae11a33e61013d3a27b5a69e58fc4ea9ac6d6942300c0284751148088f55837872f536e767d8be24796fb707d3f9761494a28a623aa516830ed2306be3cf912543bcb104f6b810b717d56fb66eab8e28e8fda708728b2e695f0369f4863ec37328f48349bcea7eaa0f72ea779f7879cc3f5f121b74404b568a35e3d26481ba32f58687134a3b18affe42137"
+    }
+  ]
+}

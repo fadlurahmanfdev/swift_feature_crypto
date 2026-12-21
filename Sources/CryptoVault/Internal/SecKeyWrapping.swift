@@ -24,15 +24,25 @@ enum SecKeyWrapping {
     /// Creates a P-256 wrapping key. With a `tag` the key is stored in the
     /// Keychain, for this device only and unlocked only. Without a `tag` it
     /// lives in memory only (used by tests).
-    static func makeKey(tag: Data?, hardware: Bool) throws -> SecKey {
+    static func makeKey(
+        tag: Data?,
+        hardware: Bool,
+        authentication: UserAuthentication = .none
+    ) throws -> SecKey {
         var privateAttributes: [String: Any] = [:]
 
         if hardware {
+            var flags: SecAccessControlCreateFlags = [.privateKeyUsage]
+            switch authentication {
+            case .none: break
+            case .userPresence: flags.insert(.userPresence)
+            case .biometryCurrentSet: flags.insert(.biometryCurrentSet)
+            }
             var error: Unmanaged<CFError>?
             guard let access = SecAccessControlCreateWithFlags(
                 nil,
                 kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-                [.privateKeyUsage],
+                flags,
                 &error
             ) else {
                 throw CryptoVaultError.storageFailed
@@ -96,10 +106,42 @@ enum SecKeyWrapping {
         }
     }
 
-    static func wrap(_ seed: Data, with privateKey: SecKey) throws -> Data {
+    /// The public facts of a wrapping key. A key that lives in the Secure
+    /// Enclave reports the enclave token ID in its attributes.
+    static func info(of privateKey: SecKey) throws -> WrappingKeyInfo {
         guard let publicKey = SecKeyCopyPublicKey(privateKey),
-              SecKeyIsAlgorithmSupported(publicKey, .encrypt, algorithm)
+              let x963 = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?,
+              let attributes = SecKeyCopyAttributes(privateKey) as? [String: Any]
         else {
+            throw CryptoVaultError.storageFailed
+        }
+        let tokenID = attributes[kSecAttrTokenID as String] as? String
+        let isHardware = tokenID == (kSecAttrTokenIDSecureEnclave as String)
+        return WrappingKeyInfo(publicKey: x963, protection: isHardware ? .hardware : .software)
+    }
+
+    /// Builds a public SecKey from a validated SEC 1 uncompressed point.
+    static func makePublicKey(x963: Data) throws -> SecKey {
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+            kSecAttrKeySizeInBits as String: 256,
+        ]
+        guard let key = SecKeyCreateWithData(x963 as CFData, attributes as CFDictionary, nil) else {
+            throw CryptoVaultError.storageFailed
+        }
+        return key
+    }
+
+    static func wrap(_ seed: Data, with privateKey: SecKey) throws -> Data {
+        guard let publicKey = SecKeyCopyPublicKey(privateKey) else {
+            throw CryptoVaultError.storageFailed
+        }
+        return try wrap(seed, to: publicKey)
+    }
+
+    static func wrap(_ seed: Data, to publicKey: SecKey) throws -> Data {
+        guard SecKeyIsAlgorithmSupported(publicKey, .encrypt, algorithm) else {
             throw CryptoVaultError.storageFailed
         }
         var error: Unmanaged<CFError>?
@@ -111,8 +153,9 @@ enum SecKeyWrapping {
         return wrapped as Data
     }
 
-    /// Any failure here means the wrapping key is gone or can no longer be
-    /// used, so the seed is unrecoverable.
+    /// A user who cancels or fails the prompt did not lose the key, so that
+    /// case is its own error. Any other failure means the wrapping key is gone
+    /// or can no longer be used, so the secret is unrecoverable.
     static func unwrap(_ wrapped: Data, with privateKey: SecKey) throws -> Data {
         guard SecKeyIsAlgorithmSupported(privateKey, .decrypt, algorithm) else {
             throw CryptoVaultError.keyUnavailable
@@ -121,6 +164,11 @@ enum SecKeyWrapping {
         guard let seed = SecKeyCreateDecryptedData(
             privateKey, algorithm, wrapped as CFData, &error
         ) else {
+            let cfError = error?.takeRetainedValue()
+            let code = cfError.map { CFErrorGetCode($0) }
+            if code == Int(errSecUserCanceled) || code == Int(errSecAuthFailed) {
+                throw CryptoVaultError.userAuthenticationFailed
+            }
             throw CryptoVaultError.keyUnavailable
         }
         return seed as Data

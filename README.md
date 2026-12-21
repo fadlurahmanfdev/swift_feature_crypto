@@ -2,7 +2,7 @@
 
 One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself.
 
-It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing** and **X25519 key agreement with HKDF**. More methods will follow.
+It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing** and **X25519 key agreement with HKDF**. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
 
 ## Flow and contract
 
@@ -12,6 +12,19 @@ The library and your app each own one half.
 - **The contract is your app's.** Labels, key IDs, identifiers, message layouts, payload formats, size limits, freshness windows and replay rules can differ from app to app. The library takes them as parameters and never picks them for you. It signs and seals the bytes you give it, unchanged.
 
 A value belongs to the library only when the algorithm needs it. CryptoKit's Ed25519, ECDSA and AES-GCM take no key ID, so the library has none. The encodings of an ECDSA signature and public key are your contract, so the library takes them as required parameters with no default. `Example/example/AppContract.swift` shows one app's contract.
+
+The same split covers key storage. The library gives separate building blocks (create a wrapping key, wrap, unwrap, save bytes, load bytes). The order of those steps is a flow, and a flow belongs to your app, so the library never chains them. `Example/example/WrappedKeyContract.swift` shows one app's flow.
+
+### Layers
+
+Each layer uses only the layers below it.
+
+| Layer | Types | Owns |
+|-------|-------|------|
+| App | Your code, `Example/example/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner` | The scheme's flow and the life of one key |
+| Key custody | `WrappingKey`, `KeychainDataStore` | Where key bytes live and how they are protected at rest |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks and one uniform error |
 
 ## Install
 
@@ -152,6 +165,64 @@ What your app decides:
 
 `Example/example/ECDHContract.swift` shows one app's contract, and `ECDHDemo.swift` runs both roles with the library.
 
+## Protecting keys with the Secure Enclave
+
+The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 seed or an RSA key. To keep such a key safe at rest, the Secure Enclave holds a P-256 wrapping key and your key is encrypted by it. Only the wrapped bytes are stored.
+
+| Key | Where it lives |
+|-----|----------------|
+| ECDSA P-256 signing key | Inside the Secure Enclave, as an opaque blob (`ECDSASigner`) |
+| AES-256 key | Wrapped by a Secure Enclave key (`WrappingKey`), the wrapped bytes saved by `KeychainDataStore` |
+| Ed25519 seed | Wrapped by a Secure Enclave key (`Ed25519Signer` does it) |
+| X25519 key pair | In memory, for one exchange |
+
+Where there is no Secure Enclave (the Simulator, some devices), the wrapping key is a non-extractable software key and the library reports `KeyProtection.software`.
+
+```swift
+// 1. The wrapping key. The service names it. You choose every option.
+let wrappingKey = try WrappingKey(configuration: WrappingKeyConfiguration(
+    service: "com.example.aes-wrapping-key",
+    requireHardware: false,
+    userAuthentication: .none
+))
+let info = try wrappingKey.generateKey()         // info.protection is .hardware or .software
+
+// 2. A place for bytes. You choose the accessibility.
+let store = try KeychainDataStore(
+    service: "com.example.aes-key-store",
+    accessibility: .whenUnlockedThisDeviceOnly
+)
+
+// 3. Your flow: make the key, wrap it, save the wrapped bytes.
+let aesKey = AESGCMCipher.generateKey()
+let wrapped = try wrappingKey.wrap(aesKey)
+try store.save(wrapped, account: "aes.key.1")
+
+// 4. Later: load the wrapped bytes and unwrap. This runs inside the Secure Enclave.
+guard let saved = try store.load(account: "aes.key.1") else { return }
+let restored = try wrappingKey.unwrapSymmetricKey(saved)
+
+// Any party that holds the public key can wrap to it.
+let forPeer = try KeyWrapper.wrap(Data("any secret bytes".utf8), publicKey: info.publicKey)
+```
+
+What the library does:
+- It creates the wrapping key inside the Secure Enclave, so the private key never leaves the chip. It keeps the Keychain item on this device and never syncs it.
+- It fixes the algorithm: ECIES on P-256 with a fresh ephemeral key per call, X9.63 key derivation with SHA-256 and AES-GCM. You supply no nonce. The wrapped form is `ephemeral public key (65) | ciphertext (n) | tag (16)`, so a 32-byte AES key wraps to 113 bytes.
+- `KeyWrapper.wrap` checks the public key (65 bytes, uncompressed, on the curve, not the point at infinity) and throws `CryptoVaultError.wrappingFailed` for every failure.
+- `unwrap` throws `keyUnavailable` when the key is lost or the bytes were changed, and `userAuthenticationFailed` when the user cancelled the prompt. The key is intact in the second case.
+- It never overwrites a wrapping key or a saved item.
+- `requireHardware` and any `UserAuthentication` level other than `.none` fail with `hardwareUnavailable` on a device without a Secure Enclave, because a software key cannot ask the user.
+
+What your app decides:
+- The order of generate, wrap, save, load and unwrap, and what to retry or clean up when a step fails. The library has no call that does several of them.
+- `requireHardware`, the `UserAuthentication` level and the `DataAccessibility` level. Each is a required parameter with no default.
+- The account names, the stored layout (a version byte and a key ID, for example), rotation and the message limit per key.
+- What to do after `keyUnavailable`. The key is unrecoverable, so create a new wrapping key and a new AES key, and fetch the data again from its source.
+- How a wrapped key is tied to a record. The algorithm takes no context bytes. Tie it through the account name, or put the wrapped bytes inside your own authenticated envelope.
+
+`Example/example/WrappedKeyContract.swift` shows one app's flow and `WrappedKeyDemo.swift` runs it with a log line for each step.
+
 ## Limits (your job, not the library's)
 
 - **Count messages.** Rotate an AES key before about 2^32 messages under one key. Do the same for a derived key, with the limit your contract sets.
@@ -160,7 +231,10 @@ What your app decides:
 - **No replay protection, ordering or sender identity.** Put a message ID or sequence number in `aad` or in the signed bytes.
 - **No large data.** Do not encrypt a large file as one message, and sign a digest of large data.
 - **No memory wiping.** Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the narrowest scope.
-- **Key loss.** A reinstall, a restore or a lost Secure Enclave key makes an Ed25519 or ECDSA key unrecoverable. `sign` then throws `keyUnavailable`. Create a new key and register its public key again.
+- **Key loss.** A reinstall, a restore or a lost Secure Enclave key makes an Ed25519 or ECDSA key unrecoverable. `sign` then throws `keyUnavailable`. Create a new key and register its public key again. The same holds for a wrapping key: every secret it wrapped is gone, so never keep data whose only copy is encrypted under such a secret.
+- **A wrapped key is plain after unwrapping.** The Secure Enclave protects a wrapped key at rest, not while it is in memory.
+- **Wrapped bytes carry no context.** Apple's ECIES takes no associated data, so the library cannot bind a wrapped key to a record or a label. Your app does it.
+- **Wrapped bytes open on Apple platforms only.** A server cannot unwrap them.
 
 ## Tests
 

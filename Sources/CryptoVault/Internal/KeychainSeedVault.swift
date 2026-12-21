@@ -4,11 +4,10 @@
 //
 
 import Foundation
-import Security
 
 /// Stores the record as a Keychain generic password item (this device only,
-/// unlocked only, never synced), and the wrapping key as a Keychain key. The
-/// service name is the only thing that tells two keys apart.
+/// unlocked only, never synced), and wraps the seed with a `WrappingKeyVault`.
+/// The service name is the only thing that tells two keys apart.
 struct KeychainSeedVault: SeedVault {
     let service: String
 
@@ -18,6 +17,10 @@ struct KeychainSeedVault: SeedVault {
             account: "ed25519",
             publicKeyByteCount: StoredKeyRecord.ed25519PublicKeyByteCount
         )
+    }
+
+    private var wrappingVault: any WrappingKeyVault {
+        KeychainWrappingKeyVault(service: service, name: KeychainWrappingKeyVault.ed25519Name)
     }
 
     func record() throws -> StoredKeyRecord? {
@@ -33,57 +36,32 @@ struct KeychainSeedVault: SeedVault {
             throw CryptoVaultError.keyAlreadyExists
         }
 
-        let tag = wrappingKeyTag
-        try SecKeyWrapping.deleteKey(tag: tag)  // an orphan from an earlier failure
-
-        let wrappingKey: SecKey
-        let protection: KeyProtection
-        if SecKeyWrapping.isHardwareAvailable {
-            do {
-                wrappingKey = try SecKeyWrapping.makeKey(tag: tag, hardware: true)
-                protection = .hardwareWrapped
-            } catch {
-                guard !requireHardware else { throw CryptoVaultError.hardwareUnavailable }
-                wrappingKey = try SecKeyWrapping.makeKey(tag: tag, hardware: false)
-                protection = .software
-            }
-        } else {
-            guard !requireHardware else { throw CryptoVaultError.hardwareUnavailable }
-            wrappingKey = try SecKeyWrapping.makeKey(tag: tag, hardware: false)
-            protection = .software
-        }
+        let wrapping = wrappingVault
+        let info = try wrapping.create(requireHardware: requireHardware, authentication: .none)
 
         do {
-            let wrapped = try SecKeyWrapping.wrap(seed, with: wrappingKey)
             let record = StoredKeyRecord(
-                protection: protection, publicKey: publicKey, keyData: wrapped
+                protection: info.wrappedSecretProtection,
+                publicKey: publicKey,
+                keyData: try wrapping.wrap(seed)
             )
-
             try store.add(record)
             return record
         } catch {
-            try? SecKeyWrapping.deleteKey(tag: tag)
+            try? wrapping.remove()
             throw error
         }
     }
 
     func seed() throws -> Data {
-        guard let record = try record(),
-              let wrappingKey = try SecKeyWrapping.loadKey(tag: wrappingKeyTag)
-        else {
+        guard let record = try record() else {
             throw CryptoVaultError.keyUnavailable
         }
-        return try SecKeyWrapping.unwrap(record.keyData, with: wrappingKey)
+        return try wrappingVault.unwrap(record.keyData)
     }
 
     func remove() throws {
         try store.delete()
-        try SecKeyWrapping.deleteKey(tag: wrappingKeyTag)
-    }
-
-    // MARK: - Names
-
-    private var wrappingKeyTag: Data {
-        Data("\(service).ed25519.wrap".utf8)
+        try wrappingVault.remove()
     }
 }

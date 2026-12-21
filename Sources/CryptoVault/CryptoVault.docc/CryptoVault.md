@@ -1,6 +1,6 @@
 # ``CryptoVault``
 
-AES-256-GCM encryption, Ed25519 and ECDSA P-256 signing and X25519 key agreement for iOS and macOS, built on CryptoKit.
+AES-256-GCM encryption, Ed25519 and ECDSA P-256 signing, X25519 key agreement and Secure Enclave key wrapping for iOS and macOS, built on CryptoKit.
 
 ## Overview
 
@@ -13,6 +13,17 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 ### Encryption
 
 - ``AESGCMCipher``
+
+### Key protection
+
+- ``WrappingKey``
+- ``WrappingKeyConfiguration``
+- ``WrappingKeyInfo``
+- ``UserAuthentication``
+- ``KeyWrapper``
+- ``SecureDataStore``
+- ``KeychainDataStore``
+- ``DataAccessibility``
 
 ### Key agreement
 

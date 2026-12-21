@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// How a signing key is protected on this device.
+/// How a signing key or a wrapping key is protected on this device.
 ///
 /// The library reports the level. Whether to share it with the party that
 /// verifies, and whether to refuse a key at a low level, is your contract. The

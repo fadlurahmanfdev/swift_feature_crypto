@@ -14,6 +14,8 @@ The test is what the algorithm needs to finish its process. A value it cannot ru
 
 An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as `DemoEnvelope` in `Example/example/AppContract.swift` does.
 
+A second example. Wrapping an AES key with a Secure Enclave key needs a wrapping key, a wrap call, an unwrap call and a place for bytes. The library offers each as its own type: `WrappingKey`, `KeyWrapper`, `KeychainDataStore`. The order (generate the AES key, wrap it, save it, load it, unwrap it), the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESKeyVaultFlow` in `Example/example/WrappedKeyContract.swift` does. No type or function in `Sources/` may generate, wrap and save in one call.
+
 A contract value never gets a default, a builder or a constant in `Sources/`. It lives in `Example/example/AppContract.swift` or `ECDHContract.swift`, where the example shows it and prints it.
 
 When the library needs a value whose content is the app's choice (AES `aad`, HKDF `salt` and `info`, the bytes to sign), it takes the bytes as a parameter and passes them through unchanged.
@@ -28,6 +30,35 @@ The algorithm has no roles. Do not put sender, recipient, initiator, responder, 
 - One key type serves every role. The type does not know whether the key is ephemeral, one-time or registered. Lifetime and storage belong to the app.
 - A type that exists for one side of the algorithm, such as the key store of a signer, is named for what it does and never for who calls it.
 - Add a test where two parties swap roles and still agree or verify.
+
+## Layers
+
+Dependencies point down only. A lower layer never imports or names a higher one.
+
+| Layer | Types | Owns |
+|-------|-------|------|
+| App (the Example only) | `AppContract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `WrappedKeyContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
+| Schemes with key custody | `Ed25519Signer`, `ECDSASigner` | The scheme's flow and the life of one key |
+| Key custody | `WrappingKey`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
+| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `X25519KeyPair`, `HPKECipher`, `KeyWrapper` | The algorithm, strict checks, one uniform error |
+
+## SOLID in this package
+
+- Single responsibility: a type does one job. `WrappingKey` protects bytes, `KeychainDataStore` keeps bytes, `AESGCMCipher` encrypts. A vault that signs, wraps and stores is three types.
+- Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `WrappingKey`, `KeychainDataStore` or another scheme.
+- Liskov: every `SecureDataStore` passes `SecureDataStoreConformance` (no overwrite, a missing account is `nil`, delete is idempotent, services are isolated). Add the conformance test to every new store.
+- Interface segregation: protocols stay small (`SecureDataStore` has three methods). A signer never sees the wrap API, and a store never sees keys.
+- Dependency inversion: a public type that needs the Keychain or the Secure Enclave takes it as an internal protocol (`SeedVault`, `ECDSAKeyStore`, `WrappingKeyVault`) through an internal `init(configuration:vault:)`. Unit tests inject an in-memory double and run without a device.
+
+## Hardware and software keys
+
+- The Secure Enclave holds P-256 keys only, created inside the chip and never exported. It cannot hold an AES key, an Ed25519 seed or an RSA key. Use the enclave key directly when the job is P-256 signing or agreement. For every other key, wrap it with an enclave P-256 key and store only the wrapped bytes.
+- A device without a Secure Enclave gets a non-extractable software wrapping key and the level `KeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
+- A user authentication level needs the enclave. A software key cannot ask the user, so creation fails with `hardwareUnavailable`.
+- Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` pins them.
+- Keychain items stay on this device and never sync. The library offers no weaker level.
+- A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.
+- Every wrapping call has its other half public: `KeyWrapper.wrap` for any party with the public key, `WrappingKey.unwrap` for the holder of the private key.
 
 ## Conventions
 
@@ -48,5 +79,7 @@ The `cryptography` skill holds one practice file per scheme (AES, Ed25519, ECDSA
 - `swift test` passes.
 - The example builds: `xcodebuild -project Example/example.xcodeproj -scheme example -destination 'generic/platform=iOS Simulator' build`. Revert any `project.pbxproj` reordering that Xcode makes.
 - `grep -riE "sender|recipient|initiator|responder|ephemeral" Sources/` finds role words only where a doc comment explains a use.
-- Each scheme has both halves public (sign and verify, encrypt and decrypt, create a key pair and agree).
+- Each scheme has both halves public (sign and verify, encrypt and decrypt, create a key pair and agree, wrap and unwrap).
+- No type in `Sources/` chains generate, wrap and save. Each store passes the conformance test, and the wrapping key tags match the pinned test.
+- `Tests/CryptoVaultTests/Internal` Keychain tests need a host with a Keychain entitlement. A hostless `xcodebuild test` on the Simulator fails them with `storageFailed` before and after any change, so run the Example and read its logs to check the Keychain path.
 - README, CHANGELOG and the DocC page match the code.
