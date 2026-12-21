@@ -36,3 +36,9 @@ extension Data {
 func fingerprint(_ key: SymmetricKey) -> String {
     key.withUnsafeBytes { Data(SHA256.hash(data: Data($0)).prefix(4)).hex }
 }
+
+/// The first 4 bytes of the SHA-256 of some bytes. Two parties that print the
+/// same fingerprint built the same bytes, and the bytes are never printed.
+func fingerprint(_ data: Data) -> String {
+    Data(SHA256.hash(data: data).prefix(4)).hex
+}

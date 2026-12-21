@@ -1,0 +1,56 @@
+{
+  "format": "CryptoVault HPKE vectors, version 1. All values are hex unless noted. Info and aad are opaque bytes: the library passes them to HPKE unchanged.",
+  "description": {
+    "open": "Known answers from the CFRG HPKE test-vector file (https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/master/test-vectors.json), the file behind RFC 9180 Appendix A. Entry: mode 0 (base), kem_id 32 (DHKEM(X25519, HKDF-SHA256)), kdf_id 1 (HKDF-SHA256), aead_id 2 (AES-256-GCM), encryption index 0. `sealed` is `enc | ct`, where `ct` already holds the tag. A party holding `privateKey` MUST open `sealed` with `info` and `aad` to `plaintext`. CryptoKit cannot fix the encapsulation key, so these vectors prove the opening half only.",
+    "rejectedPublicKeys": "Every entry MUST end in the same error when it is used as the public key to seal to. The 32-byte entries MUST also end in the same error when used as `enc` at the front of a sealed value. Wrong lengths, the all-zero point and small-order points. The list is the one in ecdh-hkdf-v1.json."
+  },
+  "open": [
+    {
+      "name": "CFRG mode 0, kem 0x0020, kdf 0x0001, aead 0x0002, encryption 0",
+      "privateKey": "497b4502664cfea5d5af0b39934dac72242a74f8480451e1aee7d6a53320333d",
+      "publicKey": "430f4b9859665145a6b1ba274024487bd66f03a2dd577d7753c68d7d7d00c00c",
+      "info": "4f6465206f6e2061204772656369616e2055726e",
+      "aad": "436f756e742d30",
+      "sealed": "6c93e09869df3402d7bf231bf540fadd35cd56be14f97178f0954db94b7fc256e5d84cd531cfb583096e7cfa9641bd3079cf3a91cda813c52deb5f512be9931980a41de125a925cdad859d5b7a",
+      "plaintext": "4265617574792069732074727574682c20747275746820626561757479"
+    }
+  ],
+  "rejectedPublicKeys": [
+    {
+      "name": "empty",
+      "publicKey": ""
+    },
+    {
+      "name": "31 bytes",
+      "publicKey": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b"
+    },
+    {
+      "name": "33 bytes",
+      "publicKey": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f00"
+    },
+    {
+      "name": "all zero",
+      "publicKey": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "order 1 (u = 1)",
+      "publicKey": "0100000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "order 2 (u = p - 1)",
+      "publicKey": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+    },
+    {
+      "name": "order 8, first",
+      "publicKey": "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800"
+    },
+    {
+      "name": "order 8, second",
+      "publicKey": "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"
+    },
+    {
+      "name": "non-canonical zero (u = p)",
+      "publicKey": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+    }
+  ]
+}

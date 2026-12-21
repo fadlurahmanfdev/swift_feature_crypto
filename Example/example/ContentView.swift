@@ -41,6 +41,18 @@ struct ContentView: View {
             icon: "arrow.left.arrow.right",
             code: .ecdh
         ),
+        Feature(
+            title: "HPKE: encrypt to a public key",
+            description: "Seal to a one-time public key, then open with its key pair",
+            icon: "envelope.badge.shield.half.filled",
+            code: .hpke
+        ),
+        Feature(
+            title: "HPKE: replayed challenge",
+            description: "Send the same payload twice and see the second one fail",
+            icon: "arrow.triangle.2.circlepath",
+            code: .hpkeReplay
+        ),
     ]
     
     @State private var domainState: String = "-"
@@ -74,6 +86,13 @@ struct ContentView: View {
             case .aesWrongKey: text = try Demos.aesWrongKey()
             case .ed25519SignVerify: text = try Demos.ed25519SignVerify()
             case .ecdh: text = try Demos.ecdh()
+            case .hpke, .hpkeReplay:
+                // CryptoKit HPKE needs iOS 17, and the app still targets iOS 16.
+                guard #available(iOS 17.0, macOS 14.0, *) else {
+                    result = FeatureResult(title: feature.title, description: "HPKE needs iOS 17 or later.")
+                    return
+                }
+                text = try feature.code == .hpke ? Demos.hpke() : Demos.hpkeReplay()
             }
             result = FeatureResult(title: feature.title, description: text)
         } catch {

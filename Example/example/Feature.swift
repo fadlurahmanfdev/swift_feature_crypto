@@ -10,6 +10,8 @@ enum FeatureType: Hashable {
     case aesWrongKey
     case ed25519SignVerify
     case ecdh
+    case hpke
+    case hpkeReplay
 }
 
 struct Feature: Hashable, Identifiable {

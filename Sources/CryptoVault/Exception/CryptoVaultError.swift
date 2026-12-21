@@ -18,9 +18,10 @@ public enum CryptoVaultError: Error, Equatable {
     /// programmer mistake, not a data failure.
     case invalidKey
 
-    /// Decryption failed. This is the only error `AESGCMCipher.decrypt`
-    /// throws. It does not say why: a short input, a wrong key, a wrong `aad`
-    /// and a changed byte all look the same to the caller.
+    /// Decryption failed. This is the only error `AESGCMCipher.decrypt` and
+    /// `HPKEKeyPair.open` throw. It does not say why: a short input, a wrong
+    /// key, a wrong `aad` or `info` and a changed byte all look the same to
+    /// the caller.
     case decryptionFailed
 
     // MARK: Shared
@@ -68,4 +69,11 @@ public enum CryptoVaultError: Error, Equatable {
     /// the wrong length, a key CryptoKit cannot decode, an all-zero shared
     /// secret and a pair that has already agreed look the same.
     case keyAgreementFailed
+
+    // MARK: HPKE
+
+    /// Sealing failed. This is the only error `HPKECipher.seal` throws. It
+    /// does not say why: a public key of the wrong length, a key CryptoKit
+    /// cannot decode and a small-order key look the same.
+    case encryptionFailed
 }

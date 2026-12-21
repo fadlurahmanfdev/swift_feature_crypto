@@ -2,7 +2,7 @@
 //  Demos.swift
 //  example
 //
-//  The four example flows. Each one returns the log text for the result sheet.
+//  The example flows. Each one returns the log text for the result sheet.
 //  The labels, layouts and limits are this app's contract, see AppContract.swift
 //  and ECDHContract.swift.
 //
@@ -88,5 +88,17 @@ enum Demos {
     /// One party with an ephemeral pair, the other with a one-time pair.
     static func ecdh() throws -> String {
         try ECDHDemo.run()
+    }
+
+    /// Seal to a one-time public key, then open with the matching key pair.
+    @available(iOS 17.0, macOS 14.0, *)
+    static func hpke() throws -> String {
+        try HPKEDemo.run(replay: false)
+    }
+
+    /// The same flow, then the same payload again. The second one must fail.
+    @available(iOS 17.0, macOS 14.0, *)
+    static func hpkeReplay() throws -> String {
+        try HPKEDemo.run(replay: true)
     }
 }
