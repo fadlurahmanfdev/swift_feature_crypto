@@ -74,33 +74,6 @@ enum ECDHContract {
 
     static let demoIdentifier = Data("user-42".utf8)
 
-    /// What the P-256 flow adds, as lines for the result sheet.
-    static var p256Decisions: [String] {
-        [
-            "Suite: P-256, HKDF-SHA256, AES-256-GCM, version \(Suite.p256.version)",
-            "Client key: P-256, made in the Secure Enclave, kept as an opaque blob in the Keychain, this device only. The public key (65 bytes, SEC 1 uncompressed) reaches the server from an authenticated source",
-            "Server key: a one-time P-256 pair per message, in memory, dropped after one agreement",
-            "Direction: the server seals first, so the server is the sender and the client the recipient. Another app can swap them",
-            "Payload: version, sender public key (65 bytes), sealed bytes",
-            "Not covered: key agreement authenticates nobody. The server must get the client public key over an authenticated channel, and a real app also signs the transcript.",
-        ]
-    }
-
-    /// The decisions above, as lines for the result sheet. Built from the same
-    /// constants, so the sheet cannot drift from the code.
-    static var decisions: [String] {
-        [
-            "Suite: X25519, HKDF-SHA256, AES-256-GCM, version \(version)",
-            "Label and salt: \(label)",
-            "info: label, sender key, recipient key, identifier, challenge, purpose, each length-prefixed",
-            "Purposes: \(senderToRecipient); \(recipientToSender)",
-            "Payload: version, sender public key, sealed bytes",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier",
-            "Limit: \(maximumMessagesPerKey) messages per derived key, then a new exchange",
-            "Not covered: key agreement authenticates nobody. A real app also signs the transcript, as the Ed25519 login feature does.",
-        ]
-    }
-
     /// The bytes fed to HKDF as `info`:
     ///
     ///     | len(label) (4) | label | len(sender key) (4) | sender key

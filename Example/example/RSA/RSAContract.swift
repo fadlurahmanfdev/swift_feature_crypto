@@ -90,34 +90,6 @@ enum RSAContract {
     static func makeUnwrappingKey(service: String) throws -> RSAUnwrappingKey {
         try RSAUnwrappingKey(configuration: configuration(service: service))
     }
-
-    /// The decisions above, as lines for the result sheet. Built from the same
-    /// constants, so the sheet cannot drift from the code.
-    static var wrapDecisions: [String] {
-        [
-            "Public key: SubjectPublicKeyInfo (DER). Size policy: 3072 bits, 2048 allowed as a fallback",
-            "Labels: \(wrapLabel); \(wrapReplyLabel)",
-            "Envelope: version \(version), key ID (4 bytes), wrapped key (as long as the modulus), AES-GCM nonce, ciphertext, tag",
-            "AES aad: version, key ID, label, identifier, challenge, each length-prefixed",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier",
-            "Peer policy: modulus at least \(minimumPeerModulusBitCount) bits, \(acceptedProtections.map { "\($0)" }.joined(separator: " and ")) keys. The level is the peer's claim, not proof",
-            "Not covered: how a public key is enrolled, rotation, revocation, attestation, throttling of repeated failures",
-        ]
-    }
-
-    static var signDecisions: [String] {
-        [
-            "Public key: SubjectPublicKeyInfo (DER). Signature: as long as the modulus. Size policy: 3072 bits, 2048 allowed as a fallback",
-            "Labels: \(enrollLabel); \(loginLabel); \(replyLabel)",
-            "Signed message: label, key ID, identifier, challenge, timestamp, each length-prefixed (the layout of SignedMessage)",
-            "Payload: version \(version), key ID (4 bytes), signature",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier and the label",
-            "Freshness: timestamp within \(Int(freshnessWindow)) seconds of the registry clock",
-            "Key policy: modulus at least \(minimumPeerModulusBitCount) bits, \(acceptedProtections.map { "\($0)" }.joined(separator: " and ")) keys. The level is the device's claim, not proof",
-            "Size limit: \(maximumMessageByteCount) bytes per signed message",
-            "Not covered: who may enroll, attestation, rotation and revocation of keys",
-        ]
-    }
 }
 
 // MARK: - Signed message and payload

@@ -20,7 +20,7 @@ import Foundation
 /// so a payload cannot be opened under another label, context or key ID.
 struct DemoEnvelope {
     static let version: UInt8 = 0x01
-    private static let headerByteCount = 1 + 4
+    static let headerByteCount = 1 + 4
 
     let label: String
 
@@ -47,6 +47,16 @@ struct DemoEnvelope {
             using: key,
             authenticating: aad(keyID: expectedKeyID, context: context)
         )
+    }
+
+    /// Logs what is in a payload: the plain header, the plain aad that is not
+    /// in it, and the encrypted part.
+    func describe(_ payload: Data, keyID: UInt32, context: Data, in log: DemoLog) {
+        let nonceEnd = Self.headerByteCount + 12, tagStart = payload.count - 16
+        log.add("payload (base64): \(payload.base64EncodedString())")
+        log.add("  plain, in the payload: version \(payload[0]), key ID \(keyID), nonce \(payload.subdata(in: Self.headerByteCount..<nonceEnd).hex)")
+        log.add("  plain, not in the payload (aad): label \(label), context \(context.text)")
+        log.add("  encrypted: ciphertext \(payload.subdata(in: nonceEnd..<tagStart).hex), tag \(payload.subdata(in: tagStart..<payload.count).hex)")
     }
 
     private func aad(keyID: UInt32, context: Data) -> Data {

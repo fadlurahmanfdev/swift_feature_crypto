@@ -29,10 +29,9 @@ enum WrappedKeyContract {
     /// Names the Keychain items that hold the wrapped AES keys.
     static let storeService = "com.example.aes-key-store"
 
-    /// Whether this app refuses a device without a Secure Enclave. The example
-    /// runs in the Simulator, so it accepts the software fallback and logs the
-    /// protection level. A banking app could set this to `true`.
-    static let requireHardware = false
+    /// Whether this app refuses a device without a Secure Enclave. This flow
+    /// is the enclave demo, so it refuses: the Simulator throws and stops.
+    static let requireHardware = true
 
     /// Whether unwrapping asks the user. `.none` keeps the demo free of prompts.
     /// A real app that guards a high-value key would use `.userPresence`, and
@@ -57,9 +56,13 @@ enum WrappedKeyContract {
     /// below 2^32. The library cannot count messages, this app does.
     static let messageLimitPerKey: UInt64 = 1 << 30
 
-    /// One account per key ID.
+    /// One account per key ID for the wrapped AES key, and one for the sealed data.
     static func account(keyID: UInt32) -> String {
         "aes.key.\(keyID)"
+    }
+
+    static func payloadAccount(keyID: UInt32) -> String {
+        "aes.payload.\(keyID)"
     }
 }
 
@@ -107,64 +110,37 @@ struct StoredAESKey {
 // MARK: - The flow
 
 /// The example app's flow for an AES key at rest. It is an app type on
-/// purpose: CryptoVault never generates, wraps and saves in one call.
+/// purpose: CryptoVault never generates, wraps and saves in one call. The
+/// demo runs the steps in order, this type keeps the wrapped key and the
+/// sealed data in the Keychain.
 struct AESKeyVaultFlow {
     let wrappingKey: WrappingKey
     let store: any SecureDataStore
-    let log: DemoLog
 
-    /// Ensures the wrapping key exists, makes an AES key, wraps it and saves
-    /// the wrapped bytes. The plain AES key is returned for immediate use and
-    /// is never stored.
-    func provision(keyID: UInt32) throws -> SymmetricKey {
-        let info: WrappingKeyInfo
-        if let existing = try wrappingKey.keyInfo() {
-            info = existing
-            log.add("wrapping key: found, protection \(info.protection), public key \(fingerprint(info.publicKey))")
-        } else {
-            info = try wrappingKey.generateKey()
-            log.add("wrapping key: created, protection \(info.protection), public key \(fingerprint(info.publicKey))")
-            log.add(info.protection == .hardware
-                    ? "wrapping key: made inside the Secure Enclave, the private key never leaves the chip"
-                    : "wrapping key: no Secure Enclave here, a non-extractable software key stands in")
-        }
-
-        let aesKey = AESGCMCipher.generateKey()
-        log.add("AES key: \(aesKey.bitCount) bits, fingerprint \(fingerprint(aesKey)), made by the library")
-
-        let wrapped = try wrappingKey.wrap(aesKey)
-        log.add("wrapped: \(wrapped.count) bytes = ephemeral key 65 + ciphertext 32 + tag 16")
-
-        let value = StoredAESKey(keyID: keyID, wrapped: wrapped).encoded
-        let account = WrappedKeyContract.account(keyID: keyID)
-        try store.save(value, account: account)
-        log.add("saved: \(value.count) bytes at account \(account), this device only, \(WrappedKeyContract.accessibility)")
-        log.add("the plain AES key is not stored anywhere")
-        return aesKey
+    /// Saves the wrapped AES key and the sealed data. The plain AES key is
+    /// never stored.
+    func save(keyID: UInt32, wrappedKey: Data, payload: Data) throws {
+        try store.save(StoredAESKey(keyID: keyID, wrapped: wrappedKey).encoded, account: WrappedKeyContract.account(keyID: keyID))
+        try store.save(payload, account: WrappedKeyContract.payloadAccount(keyID: keyID))
     }
 
-    /// Reads the wrapped bytes and unwraps them. A missing item, a value this
-    /// app did not write and a lost wrapping key all end as `keyUnavailable`.
-    func load(keyID: UInt32) throws -> SymmetricKey {
-        let account = WrappedKeyContract.account(keyID: keyID)
-        guard let value = try store.load(account: account) else {
-            log.add("load: nothing at account \(account)")
+    /// Reads both back. A missing item or a value this app did not write ends
+    /// as `keyUnavailable`.
+    func load(keyID: UInt32) throws -> (wrappedKey: Data, payload: Data) {
+        guard let value = try store.load(account: WrappedKeyContract.account(keyID: keyID)),
+              let stored = StoredAESKey(encoded: value, expectedKeyID: keyID),
+              let payload = try store.load(account: WrappedKeyContract.payloadAccount(keyID: keyID))
+        else {
             throw CryptoVaultError.keyUnavailable
         }
-        guard let stored = StoredAESKey(encoded: value, expectedKeyID: keyID) else {
-            log.add("load: the value at \(account) is not this app's layout for key ID \(keyID)")
-            throw CryptoVaultError.keyUnavailable
-        }
-        log.add("load: \(value.count) bytes from \(account)")
-        return try wrappingKey.unwrapSymmetricKey(stored.wrapped)
+        return (stored.wrapped, payload)
     }
 
-    /// Removes the saved key and the wrapping key. Every key the wrapping key
-    /// wrapped is unrecoverable afterwards.
-    func reset(keyIDs: [UInt32]) {
-        for keyID in keyIDs {
-            try? store.delete(account: WrappedKeyContract.account(keyID: keyID))
-        }
+    /// Removes the saved items and the wrapping key. Every key the wrapping
+    /// key wrapped is unrecoverable afterwards.
+    func reset(keyID: UInt32) {
+        try? store.delete(account: WrappedKeyContract.account(keyID: keyID))
+        try? store.delete(account: WrappedKeyContract.payloadAccount(keyID: keyID))
         try? wrappingKey.deleteKey()
     }
 }

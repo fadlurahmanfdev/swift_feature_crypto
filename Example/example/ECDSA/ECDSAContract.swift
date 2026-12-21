@@ -46,22 +46,6 @@ enum ECDSAContract {
 
     static let demoIdentifier = Data("user-42".utf8)
 
-    /// The decisions above, as lines for the result sheet. Built from the same
-    /// constants, so the sheet cannot drift from the code.
-    static var decisions: [String] {
-        [
-            "Public key: SubjectPublicKeyInfo (DER). Signature: DER. Twin policy: accept both",
-            "Labels: \(enrollLabel); \(loginLabel); \(replyLabel)",
-            "Signed message: label, key ID, identifier, challenge, timestamp, each length-prefixed",
-            "Payload: version \(version), key ID (4 bytes), signature",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier and the label",
-            "Freshness: timestamp within \(Int(freshnessWindow)) seconds of the registry clock",
-            "Key policy: accepts \(acceptedProtections.map { "\($0)" }.joined(separator: " and ")) keys. The level is the device's claim, not proof",
-            "Size limit: \(maximumMessageByteCount) bytes per signed message",
-            "Not covered: who may enroll, attestation, rotation and revocation of keys",
-        ]
-    }
-
     /// The bytes that get signed:
     ///
     ///     | len(label) (4) | label | keyID (4) | len(identifier) (4) | identifier

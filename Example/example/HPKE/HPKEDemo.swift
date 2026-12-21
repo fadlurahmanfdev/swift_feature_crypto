@@ -29,11 +29,6 @@ final class HPKEServer {
         let expiresAt: Date
     }
 
-    struct Received {
-        let infoFingerprint: String
-        let aadFingerprint: String
-    }
-
     private struct Pending {
         let identifier: Data
         let pair: HPKEKeyPair
@@ -52,124 +47,76 @@ final class HPKEServer {
         let pair = HPKEKeyPair()
         let expiresAt = now.addingTimeInterval(HPKEContract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, pair: pair, expiresAt: expiresAt)
-        log.add("recipient: one-time public key \(pair.publicKey.hex)")
-        log.add("recipient: challenge fingerprint \(fingerprint(value)), expires in \(Int(HPKEContract.challengeLifetime)) s")
+        log.add("server: one-time public key \(pair.publicKey.hex)")
+        log.add("server: challenge \(value.hex)")
         return Challenge(value: value, publicKey: pair.publicKey, expiresAt: expiresAt)
     }
 
-    /// Runs the verify flow in the skill's order. Every failure throws the same
-    /// error and says nothing about the cause.
-    func receive(
-        payload: Data,
-        identifier: Data,
-        challenge: Data,
-        now: Date = Date()
-    ) throws -> Received {
-        // 1. Load the challenge and check it belongs to the identifier.
-        guard let entry = pending[challenge], entry.identifier == identifier else {
-            log.add("recipient: rejected, no challenge for this identifier")
+    /// Consumes the challenge first, even when a later check fails, so one
+    /// challenge answers once. Every failure throws the same error and says
+    /// nothing about the cause. `info` and `aad` come from this server's own
+    /// state, never from fields the client chose.
+    func receive(payload: Data, identifier: Data, challenge: Data, now: Date = Date()) throws -> Data {
+        guard let entry = pending.removeValue(forKey: challenge),
+              entry.identifier == identifier,
+              entry.expiresAt > now,
+              let sealed = HPKEContract.parse(payload)
+        else {
             throw CryptoVaultError.decryptionFailed
         }
-        log.add("recipient: challenge found for identifier")
-
-        // 2. Consume it, even when a later check fails, so one challenge
-        //    answers once.
-        pending.removeValue(forKey: challenge)
-        log.add("recipient: challenge consumed, it cannot be used again")
-
-        // 3 and 4. Expiry, then the payload layout, before the library is called.
-        guard entry.expiresAt > now, let sealed = HPKEContract.parse(payload) else {
-            log.add("recipient: rejected, expired or malformed payload")
-            throw CryptoVaultError.decryptionFailed
-        }
-        log.add("recipient: not expired, version \(HPKEContract.version), \(payload.count) bytes")
-
-        // 5. Open. info and aad come from this server's own state, never from
-        //    fields the sender chose.
         let info = HPKEContract.info(identifier: entry.identifier)
         let aad = HPKEContract.aad(challenge: challenge, identifier: entry.identifier)
-        let received = Received(infoFingerprint: fingerprint(info), aadFingerprint: fingerprint(aad))
-        log.add("recipient: info \(info.count) bytes fp \(received.infoFingerprint), aad \(aad.count) bytes fp \(received.aadFingerprint)")
+        let plaintext = try entry.pair.open(sealed, info: info, aad: aad)
 
-        let plaintext: Data
-        do {
-            plaintext = try entry.pair.open(sealed, info: info, aad: aad)
-        } catch {
-            log.add("recipient: open failed: \(error). No plaintext returned.")
-            throw error
-        }
-        log.add("recipient: opened \(plaintext.count) bytes")
-
-        // 6. The key pair is gone: the library dropped the private key, and the
-        //    entry was removed from the store above.
-        log.add("recipient: private key dropped by the library, key pair released")
-
-        // 7. The business check is the app's own and runs last.
+        // The business check is the app's own and runs last.
         guard plaintext == HPKEContract.demoSecret else {
-            log.add("recipient: business check failed")
             throw CryptoVaultError.decryptionFailed
         }
-        log.add("recipient: business check passed")
-        return received
+        return plaintext
     }
 }
 
-// MARK: - The sender role (the app)
+// MARK: - The client role (the app)
 
 @available(iOS 17.0, macOS 14.0, *)
 enum HPKEDemo {
-    private struct SenderMessage {
-        let payload: Data
-        let infoFingerprint: String
-        let aadFingerprint: String
-    }
-
     private enum DemoError: Error {
         case challengeExpired
     }
 
-    /// Runs the exchange: the client seals to the server's one-time public key,
-    /// the server opens.
+    /// The client seals to the server's one-time public key, the server opens.
     static func run() throws -> String {
         let log = DemoLog("HPKE")
         let identifier = HPKEContract.demoIdentifier
         let server = HPKEServer(log: log)
 
         let challenge = server.issueChallenge(identifier: identifier)
-        let message = try send(HPKEContract.demoSecret, to: challenge, identifier: identifier, log: log)
+        let payload = try send(HPKEContract.demoSecret, to: challenge, identifier: identifier, log: log)
 
-        let received = try server.receive(payload: message.payload, identifier: identifier, challenge: challenge.value)
-        let same = received.infoFingerprint == message.infoFingerprint
-            && received.aadFingerprint == message.aadFingerprint
-        log.add("both sides built the same info and aad: \(same ? "yes" : "no")")
-
-        return ([log.text, "", "App contract (not in the library):"] + HPKEContract.decisions)
-            .joined(separator: "\n")
+        let opened = try server.receive(payload: payload, identifier: identifier, challenge: challenge.value)
+        log.add("server decrypted: \(opened.text)")
+        return log.text
     }
 
-    /// The sender: check the challenge, build info and aad, seal to the public
+    /// The client: check the challenge, build info and aad, seal to the public
     /// key that came with the challenge.
     private static func send(
-        _ plaintext: Data,
-        to challenge: HPKEServer.Challenge,
-        identifier: Data,
-        log: DemoLog
-    ) throws -> SenderMessage {
+        _ plaintext: Data, to challenge: HPKEServer.Challenge, identifier: Data, log: DemoLog
+    ) throws -> Data {
         guard challenge.expiresAt > Date() else { throw DemoError.challengeExpired }
-        log.add("sender: challenge not expired, public key \(challenge.publicKey.count) bytes")
 
         let info = HPKEContract.info(identifier: identifier)
         let aad = HPKEContract.aad(challenge: challenge.value, identifier: identifier)
-        let infoFingerprint = fingerprint(info)
-        let aadFingerprint = fingerprint(aad)
-        log.add("sender: info \(info.count) bytes fp \(infoFingerprint), aad \(aad.count) bytes fp \(aadFingerprint)")
-
         let sealed = try HPKECipher.seal(plaintext, to: challenge.publicKey, info: info, aad: aad)
-        log.add("sender: sealed \(sealed.count) bytes = enc \(HPKECipher.encapsulatedKeyByteCount) + ciphertext \(plaintext.count) + tag 16")
-        log.add("sender: enc \(sealed.prefix(HPKECipher.encapsulatedKeyByteCount).hex)")
-
         let payload = HPKEContract.payload(sealed: sealed)
-        log.add("sender: payload \(payload.count) bytes = version 1 + sealed \(sealed.count)")
-        return SenderMessage(payload: payload, infoFingerprint: infoFingerprint, aadFingerprint: aadFingerprint)
+
+        let encEnd = 1 + HPKECipher.encapsulatedKeyByteCount, tagStart = payload.count - 16
+        log.add("plain text: \(plaintext.text)")
+        log.add("payload (base64): \(payload.base64EncodedString())")
+        log.add("  plain, in the payload: version \(payload[0]), encapsulated key \(payload.subdata(in: 1..<encEnd).hex)")
+        log.add("  plain, not in the payload (info): label \(HPKEContract.label), identifier \(identifier.text), flow \(HPKEContract.flow)")
+        log.add("  plain, not in the payload (aad): version \(HPKEContract.version), challenge \(challenge.value.hex), identifier \(identifier.text)")
+        log.add("  encrypted: ciphertext \(payload.subdata(in: encEnd..<tagStart).hex), tag \(payload.subdata(in: tagStart..<payload.count).hex)")
+        return payload
     }
 }

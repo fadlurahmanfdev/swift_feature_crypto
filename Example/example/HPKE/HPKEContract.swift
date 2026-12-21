@@ -37,21 +37,6 @@ enum HPKEContract {
     /// The secret the demo server expects. A real app compares a hash.
     static let demoSecret = Data("P4ssw0rd".utf8)
 
-    /// The decisions above, as lines for the result sheet. Built from the same
-    /// constants, so the sheet cannot drift from the code.
-    static var decisions: [String] {
-        [
-            "Suite: base mode, X25519, HKDF-SHA256, AES-256-GCM, version \(version). The library fixes it.",
-            "Label: \(label), flow: \(flow)",
-            "info: label, identifier, flow, each length-prefixed (fixed for the flow)",
-            "aad: version, challenge, identifier, each length-prefixed (varies per message)",
-            "Payload: version, sealed bytes (enc, ciphertext, tag), nested unchanged",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier, consumed before opening",
-            "Key pair: one per challenge, opens once, released after use",
-            "Not covered: base mode authenticates nobody, and the message length is visible. A real app signs the request, as the Ed25519 login feature does, and pads when length is sensitive.",
-        ]
-    }
-
     /// The bytes passed to HPKE as `info`:
     ///
     ///     | len(label) (4) | label | len(identifier) (4) | identifier

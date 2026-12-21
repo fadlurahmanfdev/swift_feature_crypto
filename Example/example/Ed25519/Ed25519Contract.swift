@@ -51,22 +51,6 @@ enum Ed25519Contract {
     /// The identifier a real app takes from its server.
     static let demoIdentifier = Data("user-42".utf8)
 
-    /// The decisions above, as lines for the result sheet. Built from the same
-    /// constants, so the sheet cannot drift from the code.
-    static var decisions: [String] {
-        [
-            "Public key: raw 32 bytes. Signature: 64 bytes",
-            "Labels: \(enrollLabel); \(loginLabel); \(replyLabel)",
-            "Signed message: label, key ID, identifier, challenge, timestamp, each length-prefixed",
-            "Payload: version \(version), key ID (4 bytes), signature",
-            "Challenge: single use, \(Int(challengeLifetime)) seconds, bound to the identifier and the label",
-            "Freshness: timestamp within \(Int(freshnessWindow)) seconds of the server clock",
-            "Key policy: accepts \(acceptedProtections.map { "\($0)" }.joined(separator: " and ")) keys. The level is the client's claim, not proof",
-            "Size limit: \(loginMaximumMessageByteCount) bytes per signed message",
-            "Not covered: who may enroll, attestation, rotation and revocation of keys",
-        ]
-    }
-
     /// The bytes that get signed. The layout is `SignedMessage`, with this
     /// contract's labels, so both sides build the same bytes.
     static func message(

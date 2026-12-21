@@ -45,7 +45,7 @@ final class RSAParty {
     func issueChallenge(identifier: Data, now: Date = Date()) -> Data {
         let value = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
         pending[value] = (identifier, now.addingTimeInterval(RSAContract.challengeLifetime))
-        log.add("\(name): challenge \(value.hex), single use, \(Int(RSAContract.challengeLifetime)) seconds")
+        log.add("\(name): challenge \(value.hex)")
         return value
     }
 
@@ -56,28 +56,27 @@ final class RSAParty {
         _ plaintext: Data, to peer: RSAKeyFacts, peerKeyID: UInt32,
         label: String, identifier: Data, challenge: Data
     ) throws -> Data {
-        log.add("\(name): peer key is \(peer.modulusBitCount) bits, level \(peer.protection) (the peer's claim)")
         guard peer.modulusBitCount >= RSAContract.minimumPeerModulusBitCount,
               RSAContract.acceptedProtections.contains(peer.protection)
         else {
-            log.add("\(name): refused, this app's policy does not accept that key")
             throw CryptoVaultError.wrappingFailed
         }
 
         let aesKey = AESGCMCipher.generateKey()
-        log.add("\(name): AES key made, \(aesKey.bitCount) bits, fingerprint \(fingerprint(aesKey))")
+        log.add("\(name): AES key (base64): \(aesKey.withUnsafeBytes { Data($0) }.base64EncodedString())")
+        log.add("\(name): plain text: \(plaintext.text)")
 
         let aad = RSAEnvelope.aad(label: label, keyID: peerKeyID, identifier: identifier, challenge: challenge)
-        log.add("\(name): aad \(aad.count) bytes for \"\(label)\", key ID \(peerKeyID), fingerprint \(fingerprint(aad))")
-
         let sealed = try AESGCMCipher.encrypt(plaintext, using: aesKey, authenticating: aad)
-        log.add("\(name): data sealed, \(sealed.count) bytes = nonce 12 + ciphertext \(plaintext.count) + tag 16")
-
         let wrapped = try RSAKeyWrapper.wrap(aesKey, publicKey: peer.publicKey, encoding: RSAContract.publicKeyEncoding)
-        log.add("\(name): AES key wrapped with OAEP, \(wrapped.count) bytes, as long as the modulus (\(peer.modulusBitCount / 8)), fingerprint \(fingerprint(wrapped))")
+        log.add("\(name): encrypted AES key (\(wrapped.count) bytes, base64): \(wrapped.base64EncodedString())")
 
         let payload = RSAEnvelope.assemble(keyID: peerKeyID, wrapped: wrapped, sealed: sealed)
-        log.add("\(name): envelope \(payload.count) bytes = header \(RSAEnvelope.headerByteCount) + wrapped \(wrapped.count) + sealed \(sealed.count)")
+        log.add("\(name): payload (base64): \(payload.base64EncodedString())")
+        log.add("  plain, in the payload: version \(payload[0]), key ID \(peerKeyID), nonce \(sealed.prefix(12).hex)")
+        log.add("  plain, not in the payload (aad): label \(label), identifier \(identifier.text), challenge \(challenge.hex)")
+        log.add("  encrypted: AES key \(wrapped.hex)")
+        log.add("  encrypted: ciphertext \(sealed.dropFirst(12).dropLast(16).hex), tag \(sealed.suffix(16).hex)")
         return payload
     }
 
@@ -93,37 +92,21 @@ final class RSAParty {
               entry.identifier == identifier,
               entry.expiresAt > now
         else {
-            log.add("\(name): refused before unwrapping (challenge unknown, used, expired or for another identifier). The reply says nothing about which")
             throw CryptoVaultError.decryptionFailed
         }
-        log.add("\(name): challenge consumed")
 
         guard let parts = RSAEnvelope.parse(
             payload, wrappedByteCount: facts.modulusBitCount / 8, expectedKeyID: keyID
         ) else {
-            log.add("\(name): refused, not this app's envelope for key ID \(keyID). The reply says nothing about which check failed")
             throw CryptoVaultError.decryptionFailed
         }
-        log.add("\(name): envelope parsed, key ID \(keyID), wrapped \(parts.wrapped.count) bytes, sealed \(parts.sealed.count) bytes")
-
-        let aesKey: SymmetricKey
-        do {
-            aesKey = try identity.unwrap(parts.wrapped)
-        } catch {
-            log.add("\(name): unwrap refused, \(error). A wrong length, bad padding, a wrong key and a changed byte look the same")
-            throw error
-        }
-        log.add("\(name): AES key unwrapped, \(aesKey.bitCount) bits, fingerprint \(fingerprint(aesKey))")
+        let aesKey = try identity.unwrap(parts.wrapped)
+        log.add("\(name): AES key unwrapped (base64): \(aesKey.withUnsafeBytes { Data($0) }.base64EncodedString())")
 
         let aad = RSAEnvelope.aad(label: label, keyID: keyID, identifier: identifier, challenge: challenge)
-        do {
-            let plaintext = try AESGCMCipher.decrypt(parts.sealed, using: aesKey, authenticating: aad)
-            log.add("\(name): tag verified, data opened, \(plaintext.count) bytes")
-            return plaintext
-        } catch {
-            log.add("\(name): data refused, \(error). No plaintext was returned. A wrong label, identifier, challenge or tag looks the same")
-            throw error
-        }
+        let plaintext = try AESGCMCipher.decrypt(parts.sealed, using: aesKey, authenticating: aad)
+        log.add("\(name): decrypted: \(plaintext.text)")
+        return plaintext
     }
 }
 
@@ -162,8 +145,7 @@ final class RSARegistry {
         let keyID: UInt32? = assignKeyID ? nextKeyID : nil
         let expiresAt = now.addingTimeInterval(RSAContract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, label: label, keyID: keyID, expiresAt: expiresAt)
-        log.add("registry: challenge \(value.hex) for \"\(label)\", single use, \(Int(RSAContract.challengeLifetime)) seconds" +
-                (keyID.map { ", key ID \($0)" } ?? ""))
+        log.add("server: challenge for \"\(label)\": \(value.hex)" + (keyID.map { ", key ID \($0)" } ?? ""))
         return Challenge(value: value, keyID: keyID, expiresAt: expiresAt)
     }
 
@@ -172,11 +154,9 @@ final class RSARegistry {
     func enroll(
         info: RSAKeyFacts, identifier: Data, challenge: Data, timestamp: Date, proof: Data, now: Date = Date()
     ) throws {
-        log.add("registry: enrollment request, \(info.modulusBitCount) bits, level \(info.protection) (the client's claim)")
         guard info.modulusBitCount >= RSAContract.minimumPeerModulusBitCount,
               RSAContract.acceptedProtections.contains(info.protection)
         else {
-            log.add("registry: refused, policy does not accept this key")
             throw CryptoVaultError.verificationFailed
         }
         let keyID = try check(
@@ -185,7 +165,7 @@ final class RSARegistry {
         )
         keys[keyID] = info
         nextKeyID = keyID + 1
-        log.add("registry: key \(keyID) enrolled, proof of possession accepted")
+        log.add("server: key \(keyID) enrolled")
     }
 
     /// Returns the key ID that signed.
@@ -214,21 +194,17 @@ final class RSARegistry {
               entry.keyID == nil || entry.keyID == parsed.keyID,
               let publicKey = candidate ?? keys[parsed.keyID]?.publicKey
         else {
-            log.add("registry: refused before verifying (challenge, label, freshness, payload or key lookup). The reply says nothing about which")
             throw CryptoVaultError.verificationFailed
         }
-        log.add("registry: challenge consumed. Key ID \(parsed.keyID) from the payload, public key from the registry")
-
         // Built from this registry's own state and the parsed key ID, never
         // from fields the device chose.
         let message = RSAContract.message(
             label: label, keyID: parsed.keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        log.add("registry: rebuilt message \(message.count) bytes, fingerprint \(fingerprint(message))")
         try RSAVerifier.verify(
             parsed.signature, for: message, publicKey: publicKey, encoding: RSAContract.publicKeyEncoding
         )
-        log.add("registry: signature accepted")
+        log.add("server: \"\(label)\" verified")
         return parsed.keyID
     }
 }
@@ -254,7 +230,7 @@ enum RSADemo {
         let log = DemoLog("RSA")
         let client = try softwareIdentity(name: "client", log: log)
         let server = try softwareIdentity(name: "server", log: log)
-        return try run(client: client, server: server, clientMode: "keys in memory", log: log)
+        return try run(client: client, server: server, log: log)
     }
 
     // MARK: Secure Enclave
@@ -264,9 +240,10 @@ enum RSADemo {
     /// in the Keychain. The server keys stay variables.
     static func secureEnclave() throws -> String {
         let log = DemoLog("RSA")
+        try log.requireSecureEnclave()
         let client = try enclaveIdentity(name: "client", service: RSAContract.deviceService, log: log)
         let server = try softwareIdentity(name: "server", log: log)
-        return try run(client: client, server: server, clientMode: "keys wrapped by the Secure Enclave", log: log)
+        return try run(client: client, server: server, log: log)
     }
 
     private static func softwareIdentity(name: String, log: DemoLog) throws -> RSAIdentity {
@@ -274,7 +251,7 @@ enum RSADemo {
         let signing = try SoftwareRSAKey(bits: RSAContract.softwareModulusBitCount)
         let unwrapping = try SoftwareRSAKey(bits: RSAContract.softwareModulusBitCount)
         let seconds = String(format: "%.2f", Date().timeIntervalSince(start))
-        log.add("\(name): signing key and unwrapping key made in memory in \(seconds) s, \(signing.facts.modulusBitCount) bits, protection \(signing.facts.protection)")
+        log.add("\(name): software keys made in \(seconds) s, \(signing.facts.modulusBitCount) bits. Signing public key (base64): \(signing.facts.publicKey.base64EncodedString())")
         return RSAIdentity(
             signing: signing.facts, unwrapping: unwrapping.facts,
             sign: { try signing.sign($0) }, unwrap: { try unwrapping.unwrap($0) }
@@ -288,10 +265,7 @@ enum RSADemo {
         let signingInfo = try signer.keyInfo() ?? signer.generateKey()
         let unwrappingInfo = try unwrappingKey.keyInfo() ?? unwrappingKey.generateKey()
         let seconds = String(format: "%.2f", Date().timeIntervalSince(start))
-        log.add("\(name): signing key and unwrapping key ready in \(seconds) s (a stored key is reused), \(signingInfo.modulusBitCount) bits (goal 3072), protection \(signingInfo.protection)")
-        log.add(signingInfo.protection == .hardwareWrapped
-                ? "\(name): each private key is wrapped by a Secure Enclave key. The enclave cannot hold RSA"
-                : "\(name): no Secure Enclave here, a non-extractable software key wraps each private key")
+        log.add("\(name): keys wrapped by a P-256 enclave key (\(signingInfo.protection)), ready in \(seconds) s, \(signingInfo.modulusBitCount) bits. Signing public key (base64): \(signingInfo.publicKey.base64EncodedString())")
         return RSAIdentity(
             signing: RSAKeyFacts(signingInfo), unwrapping: RSAKeyFacts(unwrappingInfo),
             sign: { try signer.sign($0) }, unwrap: { try unwrappingKey.unwrap($0) }
@@ -300,14 +274,7 @@ enum RSADemo {
 
     // MARK: The flow
 
-    private static func describeContract(_ log: DemoLog) {
-        log.add("library fixes: OAEP and PSS, SHA-256, MGF1 SHA-256, PSS salt 32 bytes, a 256-bit key only, exponent 65537, 2048 to 4096 bits")
-        log.add("app chose: public key SubjectPublicKeyInfo, 3072 bits with a 2048 fallback, labels, envelope and payload as printed below")
-    }
-
-    private static func run(client: RSAIdentity, server: RSAIdentity, clientMode: String, log: DemoLog) throws -> String {
-        describeContract(log)
-        log.add("client: \(clientMode). Signing public key \(client.signing.publicKey.count) bytes (SubjectPublicKeyInfo), fingerprint \(fingerprint(client.signing.publicKey))")
+    private static func run(client: RSAIdentity, server: RSAIdentity, log: DemoLog) throws -> String {
         let identifier = RSAContract.demoIdentifier
         let registry = RSARegistry(log: log)
 
@@ -329,22 +296,20 @@ enum RSADemo {
             label: RSAContract.loginLabel, keyID: signingKeyID, identifier: identifier,
             challenge: loginChallenge.value, with: client, log: log
         )
-        log.add("client: payload \(login.payload.count) bytes = version 1 + key ID 4 + signature \(login.signature.count), as long as the modulus (\(client.signing.modulusBitCount / 8))")
+        log.add("payload (base64): \(login.payload.base64EncodedString())")
+        log.add("  version \(login.payload[0]), key ID \(signingKeyID), signature \(login.signature.count) bytes")
         try registry.login(payload: login.payload, identifier: identifier, challenge: loginChallenge.value, timestamp: login.timestamp)
-        log.add("both sides built the same message when the two fingerprints above match")
 
         // 3. Key wrap: the client wraps an AES key to the server and sends data under it.
         let serverParty = RSAParty(name: "server", identity: server, keyID: RSAContract.serverKeyID, log: log)
         let clientParty = RSAParty(name: "client", identity: client, keyID: RSAContract.deviceKeyID, log: log)
-        log.add("registry: server public key is published under key ID \(serverParty.keyID), from an authenticated source and never from a message")
 
         let challenge = serverParty.issueChallenge(identifier: identifier)
         let payload = try clientParty.send(
             Data("P4ssw0rd".utf8), to: serverParty.facts, peerKeyID: serverParty.keyID,
             label: RSAContract.wrapLabel, identifier: identifier, challenge: challenge
         )
-        let opened = try serverParty.receive(payload, label: RSAContract.wrapLabel, identifier: identifier, challenge: challenge)
-        log.add("server: opened \"\(String(data: opened, encoding: .utf8) ?? "?")\". Both sides built the same aad when the two aad fingerprints match")
+        _ = try serverParty.receive(payload, label: RSAContract.wrapLabel, identifier: identifier, challenge: challenge)
 
         // 4. Role swap: the server wraps to the client, the client unwraps.
         let replyChallenge = clientParty.issueChallenge(identifier: identifier)
@@ -352,21 +317,19 @@ enum RSADemo {
             Data("welcome back".utf8), to: clientParty.facts, peerKeyID: clientParty.keyID,
             label: RSAContract.wrapReplyLabel, identifier: identifier, challenge: replyChallenge
         )
-        let replyOpened = try clientParty.receive(reply, label: RSAContract.wrapReplyLabel, identifier: identifier, challenge: replyChallenge)
-        log.add("client: opened \"\(String(data: replyOpened, encoding: .utf8) ?? "?")\". Either party can wrap and unwrap")
+        _ = try clientParty.receive(reply, label: RSAContract.wrapReplyLabel, identifier: identifier, challenge: replyChallenge)
 
         // 5. Role swap: the server signs, the client verifies.
+        let replyTime = Date()
         let message = RSAContract.message(
             label: RSAContract.replyLabel, keyID: 0, identifier: identifier,
-            challenge: loginChallenge.value, timestamp: Date()
+            challenge: loginChallenge.value, timestamp: replyTime
         )
         let replySignature = try server.sign(message)
-        log.add("server: signed a reply, \(replySignature.count) bytes, protection \(server.signing.protection)")
+        log.addSigned("server", label: RSAContract.replyLabel, keyID: 0, identifier: identifier, challenge: loginChallenge.value, timestamp: replyTime, signature: replySignature)
         try RSAVerifier.verify(replySignature, for: message, publicKey: server.signing.publicKey, encoding: RSAContract.publicKeyEncoding)
-        log.add("client: reply verified with the server public key. Either party can sign and verify")
-
-        return ([log.text, "", "App contract (not in the library):"] + RSAContract.wrapDecisions + RSAContract.signDecisions)
-            .joined(separator: "\n")
+        log.add("client: server reply verified")
+        return log.text
     }
 
     /// Builds the message from the app's own state and signs it.
@@ -377,9 +340,8 @@ enum RSADemo {
         let message = RSAContract.message(
             label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        log.add("client: message \(message.count) bytes for \"\(label)\", fingerprint \(fingerprint(message))")
         let signature = try party.sign(message)
-        log.add("client: signed with PSS, \(signature.count) bytes, hashed once with SHA-256")
+        log.addSigned("client", label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp, signature: signature)
         return Signed(
             payload: RSAContract.payload(keyID: keyID, signature: signature),
             signature: signature, message: message, timestamp: timestamp

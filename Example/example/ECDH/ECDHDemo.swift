@@ -41,7 +41,7 @@ final class DemoServer {
         let pair = X25519KeyPair()
         let expiresAt = now.addingTimeInterval(ECDHContract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, pair: pair, expiresAt: expiresAt)
-        log.add("recipient: one-time public key \(pair.publicKey.hex)")
+        log.add("server: one-time public key \(pair.publicKey.hex)")
         return Challenge(value: value, publicKey: pair.publicKey, expiresAt: expiresAt)
     }
 
@@ -77,7 +77,7 @@ final class DemoServer {
                     purpose: purpose
                 )
             )
-            log.add("recipient: key for \"\(purpose)\" fingerprint \(fingerprint(derived))")
+            log.add("server: key for \"\(purpose)\" (base64): \(derived.withUnsafeBytes { Data($0) }.base64EncodedString())")
             return derived
         }
 
@@ -119,11 +119,15 @@ enum ECDHDemo {
         let server = DemoServer(log: log)
 
         let challenge = server.issueChallenge(identifier: identifier)
-        let message = try send(Data("P4ssw0rd".utf8), to: challenge, identifier: identifier, log: log)
-        log.add("sender: payload \(message.payload.count) bytes (version, \(X25519KeyPair.publicKeyByteCount)-byte key, sealed)")
+        let plaintext = Data("P4ssw0rd".utf8)
+        let message = try send(plaintext, to: challenge, identifier: identifier, log: log)
+        describe(
+            message.payload, plaintext: plaintext, publicKeyByteCount: X25519KeyPair.publicKeyByteCount,
+            identifier: identifier, challenge: challenge.value, log: log
+        )
 
         let answer = try server.receive(payload: message.payload, identifier: identifier, challenge: challenge.value)
-        log.add("recipient opened: \(String(data: answer.plaintext, encoding: .utf8) ?? "?")")
+        log.add("server decrypted: \(answer.plaintext.text)")
 
         let reply = try AESGCMCipher.decrypt(
             answer.reply,
@@ -132,10 +136,8 @@ enum ECDHDemo {
                 identifier: identifier, challenge: challenge.value, direction: ECDHContract.recipientToSender
             )
         )
-        log.add("sender opened reply: \(String(data: reply, encoding: .utf8) ?? "?")")
-
-        return ([log.text, "", "App contract (not in the library):"] + ECDHContract.decisions)
-            .joined(separator: "\n")
+        log.add("client decrypted reply: \(reply.text)")
+        return log.text
     }
 
     /// The sender: check the challenge, agree with a fresh ephemeral pair,
@@ -149,7 +151,7 @@ enum ECDHDemo {
         guard challenge.expiresAt > Date() else { throw DemoError.challengeExpired }
 
         let pair = X25519KeyPair()
-        log.add("sender: ephemeral public key \(pair.publicKey.hex)")
+        log.add("client: one-time public key \(pair.publicKey.hex)")
         let agreement = try pair.agree(with: challenge.publicKey)
         func key(for purpose: String) -> SymmetricKey {
             let derived = agreement.deriveKey(
@@ -162,7 +164,7 @@ enum ECDHDemo {
                     purpose: purpose
                 )
             )
-            log.add("sender: key for \"\(purpose)\" fingerprint \(fingerprint(derived))")
+            log.add("client: key for \"\(purpose)\" (base64): \(derived.withUnsafeBytes { Data($0) }.base64EncodedString())")
             return derived
         }
 
@@ -179,6 +181,19 @@ enum ECDHDemo {
         )
     }
 
+    /// What is in a payload: the plain header, the plain aad that is not in
+    /// it, and the encrypted part.
+    private static func describe(
+        _ payload: Data, plaintext: Data, publicKeyByteCount: Int, identifier: Data, challenge: Data, log: DemoLog
+    ) {
+        let keyEnd = 1 + publicKeyByteCount, nonceEnd = keyEnd + 12, tagStart = payload.count - 16
+        log.add("plain text: \(plaintext.text)")
+        log.add("payload (base64): \(payload.base64EncodedString())")
+        log.add("  plain, in the payload: version \(payload[0]), sender public key \(payload.subdata(in: 1..<keyEnd).hex), nonce \(payload.subdata(in: keyEnd..<nonceEnd).hex)")
+        log.add("  plain, not in the payload (aad): label \(ECDHContract.label), identifier \(identifier.text), challenge \(challenge.hex), direction \(ECDHContract.senderToRecipient)")
+        log.add("  encrypted: ciphertext \(payload.subdata(in: nonceEnd..<tagStart).hex), tag \(payload.subdata(in: tagStart..<payload.count).hex)")
+    }
+
     // MARK: Secure Enclave
 
     /// The client holds a P-256 key in the Secure Enclave, which holds P-256
@@ -188,6 +203,7 @@ enum ECDHDemo {
     /// answers under the other direction key.
     static func secureEnclave() throws -> String {
         let log = DemoLog("ECDH")
+        try log.requireSecureEnclave()
         let identifier = ECDHContract.demoIdentifier
         let suite = ECDHContract.Suite.p256
 
@@ -195,17 +211,12 @@ enum ECDHDemo {
             service: ECDHContract.clientService, requireHardware: ECDHContract.requireHardware
         ))
         let info = try client.keyInfo() ?? client.generateKey()
-        log.add("client: P-256 key ready (a stored key is reused), protection \(info.protection)")
-        log.add(info.protection == .hardware
-                ? "client: the private key was made inside the Secure Enclave and never leaves the chip"
-                : "client: no Secure Enclave here, a non-extractable software key stands in")
-        log.add("client: public key \(info.publicKey.count) bytes (SEC 1 uncompressed) \(info.publicKey.hex)")
-        log.add("server: has the client public key from an authenticated source, never from a message")
+        log.add("client key: made inside the Secure Enclave (\(info.protection)), public key (base64): \(info.publicKey.base64EncodedString())")
 
         // The client receives, so it issues the single-use challenge.
         let challenge = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
         var pending: Set<Data> = [challenge]
-        log.add("client: challenge \(challenge.hex), single use, \(Int(ECDHContract.challengeLifetime)) seconds")
+        log.add("client: challenge \(challenge.hex)")
 
         // The server: a one-time pair, agree, derive per direction, seal.
         let serverPair = P256KeyPair()
@@ -222,11 +233,12 @@ enum ECDHDemo {
                     purpose: purpose
                 )
             )
-            log.add("\(who): key for \"\(purpose)\" fingerprint \(fingerprint(key))")
+            log.add("\(who): key for \"\(purpose)\" (base64): \(key.withUnsafeBytes { Data($0) }.base64EncodedString())")
             return key
         }
+        let plaintext = Data("welcome back".utf8)
         let sealed = try AESGCMCipher.encrypt(
-            Data("welcome back".utf8),
+            plaintext,
             using: derive(serverAgreement, who: "server", purpose: ECDHContract.senderToRecipient),
             authenticating: ECDHContract.aad(
                 identifier: identifier, challenge: challenge, direction: ECDHContract.senderToRecipient, suite: suite
@@ -234,7 +246,10 @@ enum ECDHDemo {
         )
         let replyKey = derive(serverAgreement, who: "server", purpose: ECDHContract.recipientToSender)
         let payload = ECDHContract.payload(senderPublicKey: serverPair.publicKey, sealed: sealed, suite: suite)
-        log.add("server: payload \(payload.count) bytes (version, \(P256KeyPair.publicKeyByteCount)-byte key, sealed)")
+        describe(
+            payload, plaintext: plaintext, publicKeyByteCount: P256KeyPair.publicKeyByteCount,
+            identifier: identifier, challenge: challenge, log: log
+        )
 
         // The client: consume the challenge, agree in the enclave, derive, open, answer.
         guard pending.remove(challenge) != nil,
@@ -242,7 +257,6 @@ enum ECDHDemo {
         else {
             throw CryptoVaultError.decryptionFailed
         }
-        log.add("client: challenge consumed, payload parsed")
         let clientAgreement = try client.agree(with: message.senderPublicKey)
         func clientKey(_ purpose: String) -> SymmetricKey {
             let key = clientAgreement.deriveKey(
@@ -265,7 +279,7 @@ enum ECDHDemo {
                 identifier: identifier, challenge: challenge, direction: ECDHContract.senderToRecipient, suite: suite
             )
         )
-        log.add("client opened: \(String(data: opened, encoding: .utf8) ?? "?")")
+        log.add("client decrypted: \(opened.text)")
 
         let replyAAD = ECDHContract.aad(
             identifier: identifier, challenge: challenge, direction: ECDHContract.recipientToSender, suite: suite
@@ -274,9 +288,7 @@ enum ECDHDemo {
             Data("received".utf8), using: clientKey(ECDHContract.recipientToSender), authenticating: replyAAD
         )
         let replyOpened = try AESGCMCipher.decrypt(reply, using: replyKey, authenticating: replyAAD)
-        log.add("server opened reply: \(String(data: replyOpened, encoding: .utf8) ?? "?")")
-
-        return ([log.text, "", "App contract (not in the library):"] + ECDHContract.p256Decisions)
-            .joined(separator: "\n")
+        log.add("server decrypted reply: \(replyOpened.text)")
+        return log.text
     }
 }

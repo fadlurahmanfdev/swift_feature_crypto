@@ -47,8 +47,7 @@ final class Ed25519Server {
         let keyID: UInt32? = assignKeyID ? nextKeyID : nil
         let expiresAt = now.addingTimeInterval(Ed25519Contract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, label: label, keyID: keyID, expiresAt: expiresAt)
-        log.add("server: challenge \(value.hex) for \"\(label)\", single use, \(Int(Ed25519Contract.challengeLifetime)) seconds" +
-                (keyID.map { ", key ID \($0)" } ?? ""))
+        log.add("server: challenge for \"\(label)\": \(value.hex)" + (keyID.map { ", key ID \($0)" } ?? ""))
         return Challenge(value: value, keyID: keyID, expiresAt: expiresAt)
     }
 
@@ -58,9 +57,7 @@ final class Ed25519Server {
         publicKey: Data, protection: KeyProtection, identifier: Data, challenge: Data,
         timestamp: Date, proof: Data, now: Date = Date()
     ) throws {
-        log.add("server: enrollment request, key level \(protection) (the client's claim)")
         guard Ed25519Contract.acceptedProtections.contains(protection) else {
-            log.add("server: refused, policy does not accept \(protection) keys")
             throw CryptoVaultError.verificationFailed
         }
         let keyID = try check(
@@ -69,7 +66,7 @@ final class Ed25519Server {
         )
         keys[keyID] = publicKey
         nextKeyID = keyID + 1
-        log.add("server: key \(keyID) enrolled, proof of possession accepted")
+        log.add("server: key \(keyID) enrolled")
     }
 
     /// Returns the key ID that signed.
@@ -98,19 +95,15 @@ final class Ed25519Server {
               entry.keyID == nil || entry.keyID == parsed.keyID,
               let publicKey = candidate ?? keys[parsed.keyID]
         else {
-            log.add("server: refused before verifying (challenge, label, freshness, payload or key lookup). The reply says nothing about which")
             throw CryptoVaultError.verificationFailed
         }
-        log.add("server: challenge consumed. Key ID \(parsed.keyID) from the payload, public key from the server's registry")
-
         // Built from this server's own state and the parsed key ID, never
         // from fields the client chose.
         let message = Ed25519Contract.message(
             label: label, keyID: parsed.keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        log.add("server: rebuilt message \(message.count) bytes, fingerprint \(fingerprint(message))")
         try Ed25519Verifier.verify(parsed.signature, for: message, publicKey: publicKey)
-        log.add("server: signature accepted")
+        log.add("server: \"\(label)\" verified")
         return parsed.keyID
     }
 }
@@ -148,7 +141,9 @@ enum Ed25519Demo {
             protection: .software,
             sign: { try key.signature(for: $0) }
         )
-        return try run(client: client, mode: "software key in memory")
+        let log = DemoLog("Ed25519")
+        log.add("client key: software, public key (base64): \(client.publicKey.base64EncodedString())")
+        return try run(client: client, log: log)
     }
 
     // MARK: Secure Enclave
@@ -157,13 +152,16 @@ enum Ed25519Demo {
     /// seed with an enclave P-256 key and keeps only the wrapped bytes in the
     /// Keychain. The server key stays a variable.
     static func secureEnclave() throws -> String {
+        let log = DemoLog("Ed25519")
+        try log.requireSecureEnclave()
         let signer = try Ed25519Signer(configuration: Ed25519Configuration(
             service: Ed25519Contract.loginService,
             maximumMessageByteCount: Ed25519Contract.loginMaximumMessageByteCount
         ))
         let info = try signer.keyInfo() ?? signer.generateKey()
         let client = Client(publicKey: info.publicKey, protection: info.protection, sign: { try signer.sign($0) })
-        return try run(client: client, mode: "seed wrapped by the Secure Enclave (\(info.protection))")
+        log.add("client key: seed wrapped by a P-256 enclave key (\(info.protection)), public key (base64): \(info.publicKey.base64EncodedString())")
+        return try run(client: client, log: log)
     }
 
     // MARK: The flow
@@ -176,22 +174,17 @@ enum Ed25519Demo {
         let message = Ed25519Contract.message(
             label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        log.add("client: message \(message.count) bytes for \"\(label)\", fingerprint \(fingerprint(message))")
         let signature = try client.sign(message)
-        log.add("client: signed, \(signature.count) bytes")
+        log.addSigned("client", label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp, signature: signature)
         return Signed(
             payload: Ed25519Contract.payload(keyID: keyID, signature: signature),
             signature: signature, message: message, timestamp: timestamp
         )
     }
 
-    private static func run(client: Client, mode: String) throws -> String {
-        let log = DemoLog("Ed25519")
+    private static func run(client: Client, log: DemoLog) throws -> String {
         let server = Ed25519Server(log: log)
         let identifier = Ed25519Contract.demoIdentifier
-
-        log.add("library fixes: Ed25519, the message signed as given, no nonce from the caller")
-        log.add("client: \(mode), public key \(client.publicKey.count) bytes: \(client.publicKey.base64EncodedString())")
 
         // 1. Enroll: the client proves it holds the key.
         let enrollChallenge = server.issueChallenge(identifier: identifier, label: Ed25519Contract.enrollLabel, assignKeyID: true)
@@ -211,23 +204,23 @@ enum Ed25519Demo {
             label: Ed25519Contract.loginLabel, keyID: keyID, identifier: identifier,
             challenge: challenge.value, with: client, log: log
         )
-        log.add("client: payload \(login.payload.count) bytes = version 1 + key ID 4 + signature \(login.signature.count)")
+        log.add("payload (base64): \(login.payload.base64EncodedString())")
+        log.add("  version \(login.payload[0]), key ID \(keyID), signature \(login.signature.count) bytes")
         try server.login(
             payload: login.payload, identifier: identifier, challenge: challenge.value, timestamp: login.timestamp
         )
-        log.add("both sides built the same message when the two fingerprints above match")
 
         // 3. Role swap: the server signs with its own variable key, the client verifies.
         let serverKey = Curve25519.Signing.PrivateKey()
+        let replyTime = Date()
         let reply = Ed25519Contract.message(
             label: Ed25519Contract.replyLabel, keyID: 0, identifier: identifier,
-            challenge: challenge.value, timestamp: Date()
+            challenge: challenge.value, timestamp: replyTime
         )
         let replySignature = try serverKey.signature(for: reply)
-        log.add("server: signed a reply, \(replySignature.count) bytes, key in memory")
+        log.addSigned("server", label: Ed25519Contract.replyLabel, keyID: 0, identifier: identifier, challenge: challenge.value, timestamp: replyTime, signature: replySignature)
         try Ed25519Verifier.verify(replySignature, for: reply, publicKey: serverKey.publicKey.rawRepresentation)
-        log.add("client: reply verified with the server public key. Either party can sign and verify")
-
-        return ([log.text, "", "App contract (not in the library):"] + Ed25519Contract.decisions).joined(separator: "\n")
+        log.add("client: server reply verified")
+        return log.text
     }
 }
