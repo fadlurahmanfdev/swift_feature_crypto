@@ -1,5 +1,5 @@
 //
-//  CryptoVaultHPKEV2.swift
+//  CryptoVaultHPKE.swift
 //  CryptoVault
 //
 
@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 
 /// HPKE with X25519 keys. The type holds no key: your app keeps the bytes.
-public struct CryptoVaultHPKEV2: Sendable {
+public struct CryptoVaultHPKE: Sendable {
     public init() {}
 
     /// Creates an X25519 key pair.

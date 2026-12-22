@@ -1,5 +1,5 @@
 //
-//  CryptoVaultKeychainDataStoreV2.swift
+//  CryptoVaultKeychainDataStore.swift
 //  CryptoVault
 //
 
@@ -9,7 +9,7 @@ import Security
 /// Keeps opaque bytes in the Keychain, one item per account. The items stay on
 /// this device, are readable while it is unlocked, and never sync. It does not
 /// encrypt: save a secret only after you encrypted it.
-public struct CryptoVaultKeychainDataStoreV2: Sendable {
+public struct CryptoVaultKeychainDataStore: Sendable {
     public init() {}
 
     /// - Throws: `invalidConfiguration` for an empty account, `keyAlreadyExists`

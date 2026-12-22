@@ -22,11 +22,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultECIESInfo``
 - ``CryptoVaultUserAuthentication``
 - ``CryptoVaultKeyProtection``
-- ``CryptoVaultSecureEnclaveKeyStore``
-- ``CryptoVaultSecureEnclaveKeyStoreConfiguration``
-- ``CryptoVaultSecureDataStore``
 - ``CryptoVaultKeychainDataStore``
-- ``CryptoVaultDataAccessibility``
 
 ### RSA
 
@@ -38,15 +34,14 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 ### Key agreement
 
 - ``CryptoVaultX25519``
-- ``CryptoVaultX25519Agreement``
-- ``CryptoVaultECDHV2``
+- ``CryptoVaultECDH``
 
 ### Signing
 
 - ``CryptoVaultEd25519``
 - ``CryptoVaultEd25519Configuration``
 - ``CryptoVaultEd25519KeyInfo``
-- ``CryptoVaultECDSAV2``
+- ``CryptoVaultECDSA``
 
 ### Errors
 

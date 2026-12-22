@@ -2,16 +2,16 @@ import CryptoKit
 import XCTest
 @testable import CryptoVault
 
-/// The static half of `CryptoVaultECDSAV2`. Signing needs a Secure Enclave key
+/// The static half of `CryptoVaultECDSA`. Signing needs a Secure Enclave key
 /// in the Keychain, so the Example app covers it.
-final class ECDSAV2VerifyTests: XCTestCase {
+final class ECDSAVerifyTests: XCTestCase {
     private let message = Data("message".utf8)
     private let key = P256.Signing.PrivateKey()
 
     func testVerifiesACryptoKitSignature() throws {
         let signature = try key.signature(for: message).derRepresentation
 
-        XCTAssertNoThrow(try CryptoVaultECDSAV2.verify(
+        XCTAssertNoThrow(try CryptoVaultECDSA.verify(
             signature, for: message, publicKey: key.publicKey.x963Representation
         ))
     }
@@ -30,7 +30,7 @@ final class ECDSAV2VerifyTests: XCTestCase {
         ]
 
         for (signature, message, publicKey) in cases {
-            XCTAssertThrowsError(try CryptoVaultECDSAV2.verify(signature, for: message, publicKey: publicKey)) {
+            XCTAssertThrowsError(try CryptoVaultECDSA.verify(signature, for: message, publicKey: publicKey)) {
                 XCTAssertEqual($0 as? CryptoVaultError, .verificationFailed)
             }
         }

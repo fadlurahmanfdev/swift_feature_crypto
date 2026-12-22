@@ -1,5 +1,5 @@
 //
-//  CryptoVaultECDSAV2.swift
+//  CryptoVaultECDSA.swift
 //  CryptoVault
 //
 
@@ -22,7 +22,7 @@ import Security
 /// The tag, the bytes to sign and where the verifying party gets the public
 /// key. Use a tag of its own, never one that `CryptoVaultECIES` uses, so one
 /// key never does both jobs.
-public struct CryptoVaultECDSAV2: Sendable {
+public struct CryptoVaultECDSA: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
 
     public init() {}

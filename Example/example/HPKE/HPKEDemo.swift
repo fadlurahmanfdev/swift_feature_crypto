@@ -15,11 +15,11 @@ enum HPKEDemo {
         let log = DemoLog("HPKE")
 
         // The recipient key pair lives in memory only.
-        let recipient = CryptoVaultHPKEV2().generateKeyPair()
+        let recipient = CryptoVaultHPKE().generateKeyPair()
         log.add("recipient private key (\(recipient.privateKey.count) bytes, base64): \(recipient.privateKey.base64EncodedString())")
         log.add("recipient public key (\(recipient.publicKey.count) bytes, base64): \(recipient.publicKey.base64EncodedString())")
 
-        let sealed = try CryptoVaultHPKEV2.seal(
+        let sealed = try CryptoVaultHPKE.seal(
             HPKEContract.plaintext, to: recipient.publicKey, info: HPKEContract.info, aad: HPKEContract.aad
         )
         log.add("sealed (\(sealed.count) bytes, base64): \(sealed.base64EncodedString())")
@@ -29,7 +29,7 @@ enum HPKEDemo {
             ("tag", sealed.suffix(16)),
         ].map { ($0.0, Data($0.1)) })
 
-        let opened = try CryptoVaultHPKEV2().open(
+        let opened = try CryptoVaultHPKE().open(
             sealed, privateKey: recipient.privateKey, info: HPKEContract.info, aad: HPKEContract.aad
         )
         log.add("opened: \(opened.text), same as plaintext: \(opened == HPKEContract.plaintext)")

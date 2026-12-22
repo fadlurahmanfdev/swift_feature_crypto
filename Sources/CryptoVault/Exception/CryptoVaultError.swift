@@ -61,7 +61,7 @@ public enum CryptoVaultError: Error, Equatable {
     case storageFailed
 
     /// The signature did not verify. This is the only error
-    /// `CryptoVaultEd25519.verify`, `CryptoVaultECDSAV2.verify` and `CryptoVaultRSA.verify`
+    /// `CryptoVaultEd25519.verify`, `CryptoVaultECDSA.verify` and `CryptoVaultRSA.verify`
     /// throw. It does not say why: a wrong length, a bad encoding, a bad point,
     /// a wrong key, a twin signature refused by the policy, a public key out of
     /// range and a changed byte look the same.
@@ -84,9 +84,9 @@ public enum CryptoVaultError: Error, Equatable {
     // MARK: X25519
 
     /// The key agreement failed. This is the only error
-    /// `CryptoVaultX25519.agree(with:)` throws. It does not say why: a peer key of
-    /// the wrong length, a key CryptoKit cannot decode, an all-zero shared
-    /// secret and a pair that has already agreed look the same.
+    /// `CryptoVaultX25519.sharedSecret` throws. It does not say why: a key of
+    /// the wrong length, a key CryptoKit cannot decode and an all-zero shared
+    /// secret look the same.
     case keyAgreementFailed
 
     // MARK: HPKE

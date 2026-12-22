@@ -3,7 +3,7 @@ import XCTest
 @testable import CryptoVault
 
 /// Known answers from outside sources (RFC 6979, Project Wycheproof, OpenSSL).
-/// Every platform runs the same file. `CryptoVaultECDSAV2` reads DER signatures
+/// Every platform runs the same file. `CryptoVaultECDSA` reads DER signatures
 /// and 65-byte public keys, so only the DER cases run here.
 final class ECDSAVectorTests: XCTestCase {
     private struct SignatureTest: Decodable {
@@ -24,7 +24,7 @@ final class ECDSAVectorTests: XCTestCase {
     }
 
     private func verify(_ test: SignatureTest, _ group: Group) throws {
-        try CryptoVaultECDSAV2.verify(
+        try CryptoVaultECDSA.verify(
             Data(hex: test.signature), for: Data(hex: test.message), publicKey: Data(hex: group.publicKey)
         )
     }

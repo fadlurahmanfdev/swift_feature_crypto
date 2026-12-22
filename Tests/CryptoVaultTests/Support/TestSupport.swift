@@ -33,35 +33,3 @@ enum VectorLoader {
         return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
     }
 }
-
-/// Shared storage for in-memory stores, so two stores with different services
-/// can be checked for isolation.
-final class InMemoryDataBacking: @unchecked Sendable {
-    fileprivate let lock = NSLock()
-    fileprivate var items: [String: Data] = [:]
-}
-
-/// A `SecureDataStore` that keeps bytes in memory, for the conformance suite
-/// and for tests that need no Keychain.
-struct InMemoryDataStore: SecureDataStore {
-    let service: String
-    let backing: InMemoryDataBacking
-
-    func save(_ data: Data, account: String) throws {
-        backing.lock.lock(); defer { backing.lock.unlock() }
-        guard !account.isEmpty else { throw CryptoVaultError.invalidConfiguration }
-        let name = "\(service)/\(account)"
-        guard backing.items[name] == nil else { throw CryptoVaultError.keyAlreadyExists }
-        backing.items[name] = data
-    }
-
-    func load(account: String) throws -> Data? {
-        backing.lock.lock(); defer { backing.lock.unlock() }
-        return backing.items["\(service)/\(account)"]
-    }
-
-    func delete(account: String) throws {
-        backing.lock.lock(); defer { backing.lock.unlock() }
-        backing.items["\(service)/\(account)"] = nil
-    }
-}

@@ -16,23 +16,23 @@ enum ECDHDemo {
     static func run() throws -> String {
         let log = DemoLog("ECDH")
 
-        let clientPublicKey = try CryptoVaultECDHV2().generateSecureEnclaveKey(tag: ECDHContract.keyTag)  // throws keyAlreadyExists
+        let clientPublicKey = try CryptoVaultECDH().generateSecureEnclaveKey(tag: ECDHContract.keyTag)  // throws keyAlreadyExists
         log.add("client key created, public key (base64): \(clientPublicKey.base64EncodedString())")
 
-        let server = CryptoVaultECDHV2().generateKeyPair()
+        let server = CryptoVaultECDH().generateKeyPair()
         log.add("server key pair created in memory, public key (base64): \(server.publicKey.base64EncodedString())")
 
-        let clientSecret = try CryptoVaultECDHV2().sharedSecret(tag: ECDHContract.keyTag, peerPublicKey: server.publicKey)
+        let clientSecret = try CryptoVaultECDH().sharedSecret(tag: ECDHContract.keyTag, peerPublicKey: server.publicKey)
         log.add("client secret = client private + server public (\(clientSecret.count) bytes, base64): \(clientSecret.base64EncodedString())")
 
-        let serverSecret = try CryptoVaultECDHV2().sharedSecret(privateKey: server.privateKey, peerPublicKey: clientPublicKey)
+        let serverSecret = try CryptoVaultECDH().sharedSecret(privateKey: server.privateKey, peerPublicKey: clientPublicKey)
         log.add("server secret = server private + client public (\(serverSecret.count) bytes, base64): \(serverSecret.base64EncodedString())")
 
         log.add("client secret == server secret: \(clientSecret == serverSecret)")
 
         // The shared secret is not a key. Each side derives the AES key with HKDF.
-        let clientKey = CryptoVaultECDHV2.deriveKey(sharedSecret: clientSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
-        let serverKey = CryptoVaultECDHV2.deriveKey(sharedSecret: serverSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
+        let clientKey = CryptoVaultECDH.deriveKey(sharedSecret: clientSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
+        let serverKey = CryptoVaultECDH.deriveKey(sharedSecret: serverSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
         let clientKeyBytes = clientKey.withUnsafeBytes { Data($0) }
         let serverKeyBytes = serverKey.withUnsafeBytes { Data($0) }
         log.add("client AES key (\(clientKeyBytes.count) bytes, base64): \(clientKeyBytes.base64EncodedString())")

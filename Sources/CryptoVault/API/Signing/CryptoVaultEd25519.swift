@@ -1,5 +1,5 @@
 //
-//  CryptoVaultEd25519V2.swift
+//  CryptoVaultEd25519.swift
 //  CryptoVault
 //
 
@@ -7,7 +7,7 @@ import CryptoKit
 import Foundation
 
 /// Ed25519 keys. The type holds no key: your app keeps the bytes.
-public struct CryptoVaultEd25519V2: Sendable {
+public struct CryptoVaultEd25519: Sendable {
     public init() {}
 
     /// Creates an Ed25519 key pair.

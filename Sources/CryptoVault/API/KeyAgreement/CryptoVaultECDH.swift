@@ -1,5 +1,5 @@
 //
-//  CryptoVaultECDHV2.swift
+//  CryptoVaultECDH.swift
 //  CryptoVault
 //
 
@@ -21,7 +21,7 @@ import Security
 /// own, never one that signs or encrypts. The shared secret is not a key:
 /// derive a key from it with HKDF before you encrypt anything. ECDH does not
 /// prove who the other party is.
-public struct CryptoVaultECDHV2: Sendable {
+public struct CryptoVaultECDH: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdhKeyExchangeStandard
 
     public init() {}

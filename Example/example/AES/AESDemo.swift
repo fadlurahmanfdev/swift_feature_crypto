@@ -25,10 +25,10 @@ enum AESDemo {
         let encrypted = try CryptoVaultECIES().encrypt(key.withUnsafeBytes { Data($0) }, tag: AESContract.keyTag)
         log.add("AES key encrypted with the P-256 key (\(encrypted.count) bytes, base64): \(encrypted.base64EncodedString())")
 
-        try CryptoVaultKeychainDataStoreV2().save(encrypted, account: AESContract.keyAccount)
+        try CryptoVaultKeychainDataStore().save(encrypted, account: AESContract.keyAccount)
         log.add("encrypted AES key saved in the Keychain, account \(AESContract.keyAccount)")
 
-        let storedKey = try CryptoVaultKeychainDataStoreV2().load(account: AESContract.keyAccount)
+        let storedKey = try CryptoVaultKeychainDataStore().load(account: AESContract.keyAccount)
         log.add("encrypted AES key loaded from the Keychain, same as saved: \(storedKey == encrypted), base64: \(storedKey?.base64EncodedString() ?? "nil")")
 
         let loaded = try CryptoVaultECIES().publicKey(tag: AESContract.keyTag)

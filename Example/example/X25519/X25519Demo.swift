@@ -15,25 +15,25 @@ enum X25519Demo {
     static func run() throws -> String {
         let log = DemoLog("X25519")
 
-        let ephemeral = CryptoVaultX25519V2().generateKeyPair()
+        let ephemeral = CryptoVaultX25519().generateKeyPair()
         log.add("ephemeral private key (\(ephemeral.privateKey.count) bytes, base64): \(ephemeral.privateKey.base64EncodedString())")
         log.add("ephemeral public key (\(ephemeral.publicKey.count) bytes, base64): \(ephemeral.publicKey.base64EncodedString())")
 
-        let recipient = CryptoVaultX25519V2().generateKeyPair()
+        let recipient = CryptoVaultX25519().generateKeyPair()
         log.add("recipient private key (\(recipient.privateKey.count) bytes, base64): \(recipient.privateKey.base64EncodedString())")
         log.add("recipient public key (\(recipient.publicKey.count) bytes, base64): \(recipient.publicKey.base64EncodedString())")
 
-        let ephemeralSecret = try CryptoVaultX25519V2().sharedSecret(privateKey: ephemeral.privateKey, peerPublicKey: recipient.publicKey)
+        let ephemeralSecret = try CryptoVaultX25519().sharedSecret(privateKey: ephemeral.privateKey, peerPublicKey: recipient.publicKey)
         log.add("ephemeral secret = ephemeral private + recipient public (\(ephemeralSecret.count) bytes, base64): \(ephemeralSecret.base64EncodedString())")
 
-        let recipientSecret = try CryptoVaultX25519V2().sharedSecret(privateKey: recipient.privateKey, peerPublicKey: ephemeral.publicKey)
+        let recipientSecret = try CryptoVaultX25519().sharedSecret(privateKey: recipient.privateKey, peerPublicKey: ephemeral.publicKey)
         log.add("recipient secret = recipient private + ephemeral public (\(recipientSecret.count) bytes, base64): \(recipientSecret.base64EncodedString())")
 
         log.add("ephemeral secret == recipient secret: \(ephemeralSecret == recipientSecret)")
 
         // The shared secret is not a key. Each side derives the AES key with HKDF.
-        let ephemeralKey = CryptoVaultX25519V2.deriveKey(sharedSecret: ephemeralSecret, salt: X25519Contract.hkdfSalt, info: X25519Contract.hkdfInfo)
-        let recipientKey = CryptoVaultX25519V2.deriveKey(sharedSecret: recipientSecret, salt: X25519Contract.hkdfSalt, info: X25519Contract.hkdfInfo)
+        let ephemeralKey = CryptoVaultX25519.deriveKey(sharedSecret: ephemeralSecret, salt: X25519Contract.hkdfSalt, info: X25519Contract.hkdfInfo)
+        let recipientKey = CryptoVaultX25519.deriveKey(sharedSecret: recipientSecret, salt: X25519Contract.hkdfSalt, info: X25519Contract.hkdfInfo)
         let ephemeralKeyBytes = ephemeralKey.withUnsafeBytes { Data($0) }
         let recipientKeyBytes = recipientKey.withUnsafeBytes { Data($0) }
         log.add("ephemeral AES key (\(ephemeralKeyBytes.count) bytes, base64): \(ephemeralKeyBytes.base64EncodedString())")

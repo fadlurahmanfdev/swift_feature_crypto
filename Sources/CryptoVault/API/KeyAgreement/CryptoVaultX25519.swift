@@ -1,5 +1,5 @@
 //
-//  CryptoVaultX25519V2.swift
+//  CryptoVaultX25519.swift
 //  CryptoVault
 //
 
@@ -16,7 +16,7 @@ import Foundation
 ///
 /// Which party uses which key, how each public key reaches the other party and
 /// how long a pair lives. ECDH does not prove who the other party is.
-public struct CryptoVaultX25519V2: Sendable {
+public struct CryptoVaultX25519: Sendable {
     public init() {}
 
     /// Creates an X25519 key pair in memory. It is not saved.
