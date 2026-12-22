@@ -102,6 +102,19 @@ extension Algorithm {
             ]
         ),
         Algorithm(
+            title: "X25519",
+            description: "Make key pairs for a key agreement",
+            icon: "key.horizontal",
+            demos: [
+                Demo(
+                    title: "Key pairs",
+                    description: "Create an ephemeral and a recipient key pair in memory, then make the shared secret on both sides",
+                    mode: .software,
+                    run: { try X25519Demo.run() }
+                ),
+            ]
+        ),
+        Algorithm(
             title: "HPKE",
             description: "Seal to a public key, open with the private key",
             icon: "envelope.badge.shield.half.filled",
