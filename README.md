@@ -22,7 +22,7 @@ Each layer uses only the layers below it.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
+| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSAV2`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
 | Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
@@ -95,41 +95,7 @@ What your app decides:
 
 Use ECDSA P-256 when the private key must live in the Secure Enclave, or when a peer requires it. The Secure Enclave holds this curve, so the key is created inside the chip and never leaves it. Prefer Ed25519 when the key can live in software.
 
-```swift
-// You choose the encodings and the twin policy. There is no default.
-let format = CryptoVaultECDSAFormat(publicKey: .subjectPublicKeyInfo, signature: .der, twin: .acceptBoth)
-
-let signer = try CryptoVaultECDSA(configuration: CryptoVaultECDSAConfiguration(
-    service: "com.example.device-key",
-    requireHardware: false,
-    maximumMessageByteCount: 4_096,
-    format: format
-))
-let info = try signer.generateKey()              // send info.publicKey and info.protection to your server
-
-let signature = try signer.sign(messageBytes)    // DER here, 64 raw bytes if you chose .raw
-
-// Any party that holds the public key checks it.
-try CryptoVaultECDSA.verify(signature, for: messageBytes, publicKey: info.publicKey, format: format)
-```
-
-What the library does:
-- It fixes the curve (P-256) and the hash (SHA-256). The message is hashed once, inside the signing call, and you never supply a nonce.
-- It creates the key inside the Secure Enclave and keeps only an opaque blob in the Keychain. Where there is no Secure Enclave, it uses a software key wrapped by a non-extractable key and reports `CryptoVaultKeyProtection.software`. A hardware key reports `CryptoVaultKeyProtection.hardware`.
-- It signs the bytes as given and checks every signature before it returns it.
-- It never overwrites a key. `deleteKey()` first, then `generateKey()`.
-- `CryptoVaultECDSA.verify` rejects a signature of the wrong length or with a non-strict DER form, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is off the curve, the point at infinity, on another curve or in the wrong encoding. It throws `CryptoVaultError.verificationFailed` for every failure.
-- It enforces your twin policy. For a valid signature `(r, s)` the pair `(r, n-s)` verifies too. Under `requireLowS` `sign` returns the lower `s` and `verify` refuses the other.
-
-What your app decides:
-- The public key encoding (`x963` or `subjectPublicKeyInfo`), the signature encoding (`raw` or `der`) and the twin policy. Every party uses the same ones.
-- Whether a software key is acceptable, and whether to ask for key attestation. The protection level is the device's claim.
-- The signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
-- The size limit, set in `CryptoVaultECDSAConfiguration.maximumMessageByteCount`. The library enforces it and throws `messageTooLarge`.
-- Where the verifying party gets the public key. Never take it from the message it protects.
-- Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
-
-`CryptoVaultECDSAV2` is the short form. The key is created in the Secure Enclave and found by a tag:
+`CryptoVaultECDSAV2` creates the key in the Secure Enclave and finds it by a tag:
 
 ```swift
 let ecdsa = CryptoVaultECDSAV2()
@@ -137,6 +103,17 @@ let publicKey = try ecdsa.generateKey(tag: "com.example.signing")
 let signature = try ecdsa.sign(messageBytes, tag: "com.example.signing")
 try CryptoVaultECDSAV2.verify(signature, for: messageBytes, publicKey: publicKey)
 ```
+
+What the library does:
+- It fixes the curve (P-256) and the hash (SHA-256), and you never supply a nonce. It signs the bytes as given.
+- It returns a DER signature and a 65-byte public key.
+- `CryptoVaultECDSAV2.verify` rejects a non-strict DER signature, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is not a 65-byte point on the curve. It throws `CryptoVaultError.verificationFailed` for every failure. A signature and its twin both verify.
+- A device without a Secure Enclave gets `hardwareUnavailable`.
+
+What your app decides:
+- The tag, the signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
+- Where the verifying party gets the public key. Never take it from the message it protects.
+- Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
 
 `Example/example/ECDSA/ECDSADemo.swift` runs this flow with a log line for each step.
 
@@ -267,7 +244,7 @@ The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 
 
 | Key | Where it lives |
 |-----|----------------|
-| ECDSA P-256 signing key | Inside the Secure Enclave, as an opaque blob (`CryptoVaultECDSA`) |
+| ECDSA P-256 signing key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDSAV2`) |
 | AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultSecureEnclaveKeyStore`) |
 | Ed25519 seed | Encrypted to a Secure Enclave key (`CryptoVaultEd25519` does it) |
 | X25519 key pair | In memory, for one exchange |

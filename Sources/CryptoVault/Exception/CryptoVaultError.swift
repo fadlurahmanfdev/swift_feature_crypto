@@ -34,7 +34,7 @@ public enum CryptoVaultError: Error, Equatable {
     // MARK: Signing (Ed25519, ECDSA P-256 and RSA)
 
     /// The message is larger than the configured `maximumMessageByteCount`
-    /// (`CryptoVaultEd25519Configuration`, `CryptoVaultECDSAConfiguration`) or the `CryptoVaultRSA` limit.
+    /// (`CryptoVaultEd25519Configuration`) or the `CryptoVaultRSA` limit.
     /// Sign a digest of large data instead of the data.
     case messageTooLarge
 
@@ -61,7 +61,7 @@ public enum CryptoVaultError: Error, Equatable {
     case storageFailed
 
     /// The signature did not verify. This is the only error
-    /// `CryptoVaultEd25519.verify`, `CryptoVaultECDSA.verify` and `CryptoVaultRSA.verify`
+    /// `CryptoVaultEd25519.verify`, `CryptoVaultECDSAV2.verify` and `CryptoVaultRSA.verify`
     /// throw. It does not say why: a wrong length, a bad encoding, a bad point,
     /// a wrong key, a twin signature refused by the policy, a public key out of
     /// range and a changed byte look the same.

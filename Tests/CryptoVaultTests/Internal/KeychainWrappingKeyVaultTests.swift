@@ -8,8 +8,6 @@ final class KeychainWrappingKeyVaultTests: XCTestCase {
     func testTagsAreFixed() {
         XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.ed25519Name).tag,
                        Data("svc.ed25519.wrap".utf8))
-        XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.ecdsaName).tag,
-                       Data("svc.ecdsa-p256.wrap".utf8))
         XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.ecdhP256Name).tag,
                        Data("svc.ecdh-p256.wrap".utf8))
         XCTAssertEqual(KeychainWrappingKeyVault(service: "svc", name: KeychainWrappingKeyVault.wrappingKeyName).tag,

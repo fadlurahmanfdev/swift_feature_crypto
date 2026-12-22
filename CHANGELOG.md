@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Removed
+- `CryptoVaultECDSA` with its configuration, format and key info types, and its tests. Use `CryptoVaultECDSAV2`. Keys made by `CryptoVaultECDSA` cannot be used by `CryptoVaultECDSAV2`.
+
 ### Added
 - Renamed `CryptoVaultP256V2` to `CryptoVaultECIES` and `CryptoVaultP256Info` to `CryptoVaultECIESInfo`. The behavior and the Keychain tags are the same.
 - `CryptoVaultECDSAV2`: ECDSA P-256 with SHA-256 with a Secure Enclave key named by a tag (`generateKey`, `publicKey`, `sign`, static `verify`; DER signature, 65-byte public key). The ECDSA example app demo now uses it and replaces the earlier ECDSA demos.

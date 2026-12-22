@@ -13,8 +13,9 @@ import Security
 /// ## What the library does (the flow)
 ///
 /// Creates the key in the Secure Enclave, where the private key stays. Signs
-/// the bytes you pass, unchanged. Verifies with the strict checks of
-/// `CryptoVaultECDSA.verify`, and accepts both a signature and its twin.
+/// the bytes you pass, unchanged. Verifies only a strict DER signature with `r`
+/// and `s` in range and a 65-byte public key, throws one error for every
+/// failure, and accepts both a signature and its twin.
 ///
 /// ## What your app decides (the contract)
 ///
@@ -23,7 +24,6 @@ import Security
 /// key never does both jobs.
 public struct CryptoVaultECDSAV2: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
-    private static let format = CryptoVaultECDSAFormat(publicKey: .x963, signature: .der, twin: .acceptBoth)
 
     public init() {}
 
@@ -67,6 +67,10 @@ public struct CryptoVaultECDSAV2: Sendable {
     ///
     /// - Throws: `verificationFailed` for every failure.
     public static func verify(_ signature: Data, for message: Data, publicKey: Data) throws {
-        try CryptoVaultECDSA.verify(signature, for: message, publicKey: publicKey, format: format)
+        guard ECDSAVerification.isValid(
+            signature: Data(signature), message: Data(message), publicKey: Data(publicKey)
+        ) else {
+            throw CryptoVaultError.verificationFailed
+        }
     }
 }

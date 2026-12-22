@@ -7,7 +7,7 @@ import Foundation
 
 /// Keeps one P-256 wrapping key and wraps and unwraps with it. The production
 /// implementation is `KeychainWrappingKeyVault`. The tests use an in-memory
-/// vault. `CryptoVaultECIES`, `KeychainSeedVault` and `KeychainECDSAKeyStore` all
+/// vault. `CryptoVaultECIES` and `KeychainSeedVault` both
 /// use it, so the hardware-or-software choice exists once.
 protocol WrappingKeyVault: Sendable {
     /// The facts of the stored key, or `nil` when there is none.

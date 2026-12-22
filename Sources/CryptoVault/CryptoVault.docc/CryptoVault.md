@@ -51,14 +51,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultEd25519``
 - ``CryptoVaultEd25519Configuration``
 - ``CryptoVaultEd25519KeyInfo``
-- ``CryptoVaultECDSA``
 - ``CryptoVaultECDSAV2``
-- ``CryptoVaultECDSAConfiguration``
-- ``CryptoVaultECDSAFormat``
-- ``CryptoVaultECDSAPublicKeyEncoding``
-- ``CryptoVaultECDSASignatureEncoding``
-- ``CryptoVaultECDSATwinPolicy``
-- ``CryptoVaultECDSAKeyInfo``
 
 ### Errors
 
