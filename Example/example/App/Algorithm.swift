@@ -42,16 +42,10 @@ extension Algorithm {
             icon: "lock.rotation",
             demos: [
                 Demo(
-                    title: "Key in memory",
-                    description: "Make a key, seal a record, open it",
-                    mode: .software,
-                    run: { try AESDemo.software() }
-                ),
-                Demo(
-                    title: "Key encrypted by the enclave",
-                    description: "Save the AES key in the Keychain, encrypted to a P-256 enclave key, load and use it",
+                    title: "P-256 key and AES key",
+                    description: "Create a P-256 key in the Secure Enclave (throws if it exists), then an AES key in software",
                     mode: .secureEnclave,
-                    run: { try AESDemo.secureEnclave() }
+                    run: { try AESDemo.run() }
                 ),
             ]
         ),

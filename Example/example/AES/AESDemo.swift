@@ -2,10 +2,10 @@
 //  AESDemo.swift
 //  example
 //
-//  Two AES-GCM flows. `software` keeps the key in a variable. `secureEnclave`
-//  keeps it in the Keychain, encrypted to a P-256 key inside the Secure
-//  Enclave. The label, key ID, aad and names are this app's contract, see
-//  AESContract.swift. The log prints every step. A real app never logs a key.
+//  Creates a P-256 key in the Secure Enclave with CryptoVaultP256V2, then an
+//  AES key in software, encrypts the AES key, saves it in the Keychain and
+//  loads the public key back.
+//  A second run throws keyAlreadyExists, because the P-256 key is saved.
 //
 
 import CryptoKit
@@ -13,96 +13,29 @@ import CryptoVault
 import Foundation
 
 enum AESDemo {
-    static func software() throws -> String {
+    static func run() throws -> String {
         let log = DemoLog("AES")
-        let key = AESCipherSteps.makeKey(log)
-        try AESCipherSteps.sealAndOpen(key: key, log: log)
-        return log.text
-    }
 
-    static func secureEnclave() throws -> String {
-        let log = DemoLog("AES+SE")
-        try log.requireSecureEnclave()
+        let publicKey = try CryptoVaultP256V2().generateKey(tag: AESContract.keyTag)  // throws keyAlreadyExists
+        log.add("P-256 key created, public key (base64): \(publicKey.base64EncodedString())")
 
-        // A new service per run, so a second tap never meets the first run's key.
-        let service = "\(AESContract.enclaveService).\(UUID().uuidString.prefix(8).lowercased())"
-        let store = try CryptoVaultSecureEnclaveKeyStore(configuration: CryptoVaultSecureEnclaveKeyStoreConfiguration(
-            service: service,
-            requireHardware: AESContract.requireHardware,
-            userAuthentication: AESContract.userAuthentication,
-            accessibility: AESContract.accessibility
-        ))
-        defer {
-            try? store.delete(account: AESContract.keyAccount)
-            try? store.deleteKey()
-        }
-
-        // 1. The AES key is made by the AES class, then saved as plain bytes.
-        let key = AESCipherSteps.makeKey(log)
-        try store.save(key.withUnsafeBytes { Data($0) }, account: AESContract.keyAccount)
-        let info = try store.keyInfo()
-        log.add("saved to the Keychain, encrypted to a P-256 key: \(info.map { "\($0.protection)" } ?? "?"), public key (base64): \(info?.publicKey.base64EncodedString() ?? "?")")
-
-        // 2. Load it back: the enclave decrypts it.
-        guard let bytes = try store.load(account: AESContract.keyAccount) else { throw CryptoVaultError.keyUnavailable }
-        let restored = SymmetricKey(data: bytes)
-        log.add("loaded from the Keychain, same key: \(fingerprint(restored) == fingerprint(key))")
-
-        // 3. Use the loaded key.
-        try AESCipherSteps.sealAndOpen(key: restored, log: log)
-
-        // 4. A second save to the same account must fail.
-        do {
-            try store.save(bytes, account: AESContract.keyAccount)
-            log.add("second save: unexpectedly worked")
-        } catch {
-            log.add("second save to the same account failed as expected: \(error)")
-        }
-        return log.text
-    }
-}
-
-/// The steps both flows share.
-private enum AESCipherSteps {
-    static func makeKey(_ log: DemoLog) -> SymmetricKey {
         let key = CryptoVaultAES.generateKey()
-        log.add("AES key (base64): \(key.withUnsafeBytes { Data($0) }.base64EncodedString()), fingerprint \(fingerprint(key))")
-        return key
-    }
+        log.add("AES key created in software, fingerprint \(fingerprint(key))")
 
-    static func sealAndOpen(key: SymmetricKey, log: DemoLog) throws {
-        let keyID = AESContract.demoKeyID
-        let context = Data("demo-record-1".utf8)
-        let plaintext = Data("P4ssw0rd".utf8)
-        let aad = AESContract.aad(keyID: keyID, context: context)
-        log.add("plain text: \(plaintext.text)")
-        log.add("aad (not in the payload, \(aad.count) bytes): \(aad.hex)")
+        let encrypted = try CryptoVaultP256V2().encrypt(key.withUnsafeBytes { Data($0) }, tag: AESContract.keyTag)
+        log.add("AES key encrypted with the P-256 key (\(encrypted.count) bytes, base64): \(encrypted.base64EncodedString())")
 
-        let sealed = try CryptoVaultAES.encrypt(plaintext, using: key, authenticating: aad)
-        log.add("sealed (\(sealed.count) bytes, base64): \(sealed.base64EncodedString())")
-        log.addParts([
-            ("nonce", sealed.prefix(12)),
-            ("ciphertext", sealed.dropFirst(12).dropLast(16)),
-            ("tag", sealed.suffix(16)),
-        ].map { ($0.0, Data($0.1)) })
+        try CryptoVaultKeychainDataStoreV2().save(encrypted, account: AESContract.keyAccount)
+        log.add("encrypted AES key saved in the Keychain, account \(AESContract.keyAccount)")
 
-        log.add("decrypted: \(try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad).text)")
+        let storedKey = try CryptoVaultKeychainDataStoreV2().load(account: AESContract.keyAccount)
+        log.add("encrypted AES key loaded from the Keychain, same as saved: \(storedKey == encrypted), base64: \(storedKey?.base64EncodedString() ?? "nil")")
 
-        var changed = sealed
-        changed[changed.count - 1] ^= 0x01
-        expectFailure("changed byte", log) { _ = try CryptoVaultAES.decrypt(changed, using: key, authenticating: aad) }
-        expectFailure("wrong aad", log) {
-            _ = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: AESContract.aad(keyID: keyID + 1, context: context))
-        }
-        expectFailure("wrong key", log) { _ = try CryptoVaultAES.decrypt(sealed, using: CryptoVaultAES.generateKey(), authenticating: aad) }
-    }
+        let loaded = try CryptoVaultP256V2().publicKey(tag: AESContract.keyTag)
+        log.add("P-256 public key loaded, same as created: \(loaded == publicKey)")
 
-    private static func expectFailure(_ name: String, _ log: DemoLog, _ body: () throws -> Void) {
-        do {
-            try body()
-            log.add("\(name): unexpectedly opened")
-        } catch {
-            log.add("\(name): rejected (\(error))")
-        }
+        let decrypted = try CryptoVaultP256V2().decrypt(storedKey ?? Data(), tag: AESContract.keyTag)
+        log.add("AES key decrypted by the Secure Enclave, same as created: \(SymmetricKey(data: decrypted) == key)")
+        return log.text
     }
 }
