@@ -32,7 +32,7 @@ public struct CryptoVaultECDHV2: Sendable {
     /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`,
     ///   `hardwareUnavailable`.
     public func generateKey(tag: String) throws -> Data {
-        try CryptoVaultECIES().generateKey(tag: tag)
+        try SecureEnclaveKeyGenerator.generate(tag: tag)
     }
 
     /// Creates a P-256 key pair in memory. It is not saved.

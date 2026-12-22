@@ -19,16 +19,7 @@ public struct CryptoVaultECIES: Sendable {
     ///   if a key has this tag, `hardwareUnavailable` if there is no Secure
     ///   Enclave.
     public func generateKey(tag: String) throws -> Data {
-        guard !tag.isEmpty else { throw CryptoVaultError.invalidConfiguration }
-        let tag = Data(tag.utf8)
-        guard try SecKeyWrapping.loadKey(tag: tag) == nil else {
-            throw CryptoVaultError.keyAlreadyExists
-        }
-        guard SecKeyWrapping.isHardwareAvailable else {
-            throw CryptoVaultError.hardwareUnavailable
-        }
-        let key = try SecKeyWrapping.makeKey(tag: tag, hardware: true)
-        return try SecKeyWrapping.info(of: key).publicKey
+        try SecureEnclaveKeyGenerator.generate(tag: tag)
     }
 
     /// Encrypts `secret` with the public key of the key saved under `tag`. It
