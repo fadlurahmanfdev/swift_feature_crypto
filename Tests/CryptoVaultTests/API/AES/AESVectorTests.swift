@@ -59,10 +59,10 @@ final class AESVectorTests: XCTestCase {
             let sealed = Data(hex: vector.sealed)
             let aad = Data(hex: vector.aad)
 
-            let opened = try AESGCMCipher.decrypt(sealed, using: key, authenticating: aad)
+            let opened = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad)
             XCTAssertEqual(opened, Data(hex: vector.plaintext), vector.name)
 
-            let rebuilt = try AESGCMCipher.encrypt(
+            let rebuilt = try CryptoVaultAES.encrypt(
                 Data(hex: vector.plaintext),
                 using: key,
                 authenticating: aad,
@@ -76,7 +76,7 @@ final class AESVectorTests: XCTestCase {
         for vector in try loadVectors().negative {
             let key = SymmetricKey(data: Data(hex: vector.key))
             XCTAssertThrowsError(
-                try AESGCMCipher.decrypt(
+                try CryptoVaultAES.decrypt(
                     Data(hex: vector.sealed), using: key, authenticating: Data(hex: vector.aad)
                 ),
                 vector.name
