@@ -19,7 +19,7 @@ import Security
 /// ## What your app decides (the contract)
 ///
 /// The tag, the bytes to sign and where the verifying party gets the public
-/// key. Use a tag of its own, never one that `CryptoVaultP256V2` uses, so one
+/// key. Use a tag of its own, never one that `CryptoVaultECIES` uses, so one
 /// key never does both jobs.
 public struct CryptoVaultECDSAV2: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
@@ -35,7 +35,7 @@ public struct CryptoVaultECDSAV2: Sendable {
     ///   if a key has this tag, `hardwareUnavailable` if there is no Secure
     ///   Enclave.
     public func generateKey(tag: String) throws -> Data {
-        try CryptoVaultP256V2().generateKey(tag: tag)
+        try CryptoVaultECIES().generateKey(tag: tag)
     }
 
     /// Loads the key saved under `tag` and returns its public key. The private
@@ -43,7 +43,7 @@ public struct CryptoVaultECDSAV2: Sendable {
     ///
     /// - Returns: The public key, or `nil` if no key has this tag.
     public func publicKey(tag: String) throws -> Data? {
-        try CryptoVaultP256V2().publicKey(tag: tag)
+        try CryptoVaultECIES().publicKey(tag: tag)
     }
 
     /// Signs `message` with the private key saved under `tag`.

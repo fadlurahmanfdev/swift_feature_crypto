@@ -23,7 +23,7 @@ Each layer uses only the layers below it.
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
 | Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultP256` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
+| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
 ## Install
@@ -295,12 +295,12 @@ if let bytes = try store.load(account: "aes.key.1") {
 }
 ```
 
-The two pieces it composes are public too. `CryptoVaultP256` creates the key and decrypts. `CryptoVaultP256.encrypt(_:publicKey:)` is the other half: any party that holds the public key encrypts to it. `CryptoVaultKeychainDataStore` saves, loads and deletes bytes under an account.
+The two pieces it composes are public too. `CryptoVaultECIES` creates the key and decrypts. `CryptoVaultECIES.encrypt(_:publicKey:)` is the other half: any party that holds the public key encrypts to it. `CryptoVaultKeychainDataStore` saves, loads and deletes bytes under an account.
 
 What the library does:
 - `save` creates the enclave key on first use, encrypts the bytes to it and saves them. It never generates your secret and never stores it in the clear.
 - It fixes the algorithm: ECIES on P-256 with a fresh ephemeral key per call, X9.63 key derivation with SHA-256 and AES-GCM. You supply no nonce. The encrypted form is `ephemeral public key (65) | ciphertext (n) | tag (16)`, so a 32-byte AES key becomes 113 bytes.
-- `CryptoVaultP256.encrypt` checks the public key (65 bytes, uncompressed, on the curve, not the point at infinity) and throws `CryptoVaultError.wrappingFailed` for every failure.
+- `CryptoVaultECIES.encrypt` checks the public key (65 bytes, uncompressed, on the curve, not the point at infinity) and throws `CryptoVaultError.wrappingFailed` for every failure.
 - `load` throws `keyUnavailable` when the key is lost or the bytes were changed, and `userAuthenticationFailed` when the user cancelled the prompt. The key is intact in the second case.
 - It never overwrites a key or a saved item: a second `save` to an account throws `keyAlreadyExists`.
 - `requireHardware` and any `CryptoVaultUserAuthentication` level other than `.none` fail with `hardwareUnavailable` on a device without a Secure Enclave, because a software key cannot ask the user.

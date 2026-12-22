@@ -17,7 +17,7 @@ import Security
 ///   `storageFailed`.
 ///
 /// It does not encrypt. Save a secret only after you encrypted it, for
-/// example with `CryptoVaultP256`, or use `CryptoVaultSecureEnclaveKeyStore`, which does
+/// example with `CryptoVaultECIES`, or use `CryptoVaultSecureEnclaveKeyStore`, which does
 /// both.
 ///
 /// ## What your app decides (the contract)

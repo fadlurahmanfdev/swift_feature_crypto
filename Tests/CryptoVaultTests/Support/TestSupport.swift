@@ -129,12 +129,12 @@ final class InMemoryWrappingKeyVault: WrappingKeyVault, @unchecked Sendable {
         self.hardwareAvailable = hardwareAvailable
     }
 
-    func info() throws -> CryptoVaultP256Info? {
+    func info() throws -> CryptoVaultECIESInfo? {
         lock.lock(); defer { lock.unlock() }
         return try key.map(report)
     }
 
-    func create(requireHardware: Bool, authentication: UserAuthentication) throws -> CryptoVaultP256Info {
+    func create(requireHardware: Bool, authentication: UserAuthentication) throws -> CryptoVaultECIESInfo {
         lock.lock(); defer { lock.unlock() }
         guard hardwareAvailable || !(requireHardware || authentication != .none) else {
             throw CryptoVaultError.hardwareUnavailable
@@ -161,9 +161,9 @@ final class InMemoryWrappingKeyVault: WrappingKeyVault, @unchecked Sendable {
         key = nil
     }
 
-    private func report(_ key: SecKey) throws -> CryptoVaultP256Info {
+    private func report(_ key: SecKey) throws -> CryptoVaultECIESInfo {
         let info = try SecKeyWrapping.info(of: key)
-        return CryptoVaultP256Info(publicKey: info.publicKey, protection: hardwareAvailable ? .hardware : .software)
+        return CryptoVaultECIESInfo(publicKey: info.publicKey, protection: hardwareAvailable ? .hardware : .software)
     }
 }
 

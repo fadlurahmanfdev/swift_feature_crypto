@@ -69,8 +69,8 @@ public enum CryptoVaultError: Error, Equatable {
 
     // MARK: Key wrapping
 
-    /// Wrapping failed. This is the only error `CryptoVaultP256.encrypt`,
-    /// `CryptoVaultP256.encrypt` and `CryptoVaultRSA.wrap` throw. It does not say why:
+    /// Wrapping failed. This is the only error `CryptoVaultECIES.encrypt`,
+    /// `CryptoVaultECIES.encrypt` and `CryptoVaultRSA.wrap` throw. It does not say why:
     /// a public key of the wrong length, a point that is not on the curve, an
     /// RSA key that is too small, too large or has another exponent, and a
     /// failure of the Security framework look the same.
