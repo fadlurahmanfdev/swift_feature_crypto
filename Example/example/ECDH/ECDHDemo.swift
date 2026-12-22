@@ -15,7 +15,7 @@ enum ECDHDemo {
     static func run() throws -> String {
         let log = DemoLog("ECDH")
 
-        let clientPublicKey = try CryptoVaultECDHV2().generateKey(tag: ECDHContract.keyTag)  // throws keyAlreadyExists
+        let clientPublicKey = try CryptoVaultECDHV2().generateSecureEnclaveKey(tag: ECDHContract.keyTag)  // throws keyAlreadyExists
         log.add("client key created, public key (base64): \(clientPublicKey.base64EncodedString())")
 
         let server = CryptoVaultECDHV2().generateKeyPair()
@@ -23,6 +23,11 @@ enum ECDHDemo {
 
         let clientSecret = try CryptoVaultECDHV2().sharedSecret(tag: ECDHContract.keyTag, peerPublicKey: server.publicKey)
         log.add("client secret = client private + server public (\(clientSecret.count) bytes, base64): \(clientSecret.base64EncodedString())")
+
+        let serverSecret = try CryptoVaultECDHV2().sharedSecret(privateKey: server.privateKey, peerPublicKey: clientPublicKey)
+        log.add("server secret = server private + client public (\(serverSecret.count) bytes, base64): \(serverSecret.base64EncodedString())")
+
+        log.add("client secret == server secret: \(clientSecret == serverSecret)")
         return log.text
     }
 }

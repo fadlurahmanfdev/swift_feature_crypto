@@ -7,7 +7,7 @@
 - `CryptoVaultECDSA` with its configuration, format and key info types, and its tests. Use `CryptoVaultECDSAV2`. Keys made by `CryptoVaultECDSA` cannot be used by `CryptoVaultECDSAV2`.
 
 ### Added
-- `CryptoVaultECDHV2`: ECDH P-256 with a Secure Enclave key named by a tag (`generateKey`, `sharedSecret`) and a key pair in memory (`generateKeyPair`). The ECDH example app demo now uses it and replaces the earlier ECDH demos.
+- `CryptoVaultECDHV2`: ECDH P-256 with a Secure Enclave key named by a tag (`generateSecureEnclaveKey`, `sharedSecret`) and a key pair in memory (`generateKeyPair`). The ECDH example app demo now uses it and replaces the earlier ECDH demos.
 - Renamed `CryptoVaultP256V2` to `CryptoVaultECIES` and `CryptoVaultP256Info` to `CryptoVaultECIESInfo`. The behavior and the Keychain tags are the same.
 - `CryptoVaultECDSAV2`: ECDSA P-256 with SHA-256 with a Secure Enclave key named by a tag (`generateKey`, `publicKey`, `sign`, static `verify`; DER signature, 65-byte public key). The ECDSA example app demo now uses it and replaces the earlier ECDSA demos.
 - `CryptoVaultSecureEnclaveKeyStore` and `CryptoVaultSecureEnclaveKeyStoreConfiguration`: keep secret bytes of any algorithm (an AES key, an Ed25519 seed, an RSA private key) in the Keychain, encrypted to a P-256 key in the Secure Enclave. `save`, `load`, `delete`, `keyInfo` and `deleteKey` take and return plain `Data`. `save` creates the enclave key on first use, never overwrites and never generates the secret. `load` returns `nil` for a missing account and throws `keyUnavailable` or `userAuthenticationFailed` as `CryptoVaultECIES.decrypt` does.

@@ -31,7 +31,7 @@ public struct CryptoVaultECDHV2: Sendable {
     /// - Returns: The public key, 65 bytes, SEC 1 uncompressed.
     /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`,
     ///   `hardwareUnavailable`.
-    public func generateKey(tag: String) throws -> Data {
+    public func generateSecureEnclaveKey(tag: String) throws -> Data {
         try SecureEnclaveKeyGenerator.generate(tag: tag)
     }
 
@@ -44,6 +44,23 @@ public struct CryptoVaultECDHV2: Sendable {
     public func generateKeyPair() -> (privateKey: Data, publicKey: Data) {
         let key = P256.KeyAgreement.PrivateKey()
         return (key.rawRepresentation, key.publicKey.x963Representation)
+    }
+
+    /// Agrees between an in-memory `privateKey` and `peerPublicKey`.
+    ///
+    /// - Parameter privateKey: 32 bytes, from `generateKeyPair`.
+    /// - Parameter peerPublicKey: 65 bytes, SEC 1 uncompressed.
+    /// - Returns: The shared secret, 32 bytes.
+    /// - Throws: `keyAgreementFailed` for every failure.
+    public func sharedSecret(privateKey: Data, peerPublicKey: Data) throws -> Data {
+        guard peerPublicKey.count == 65, peerPublicKey.first == 0x04,
+              let key = try? P256.KeyAgreement.PrivateKey(rawRepresentation: privateKey),
+              let peerKey = try? P256.KeyAgreement.PublicKey(x963Representation: peerPublicKey),
+              let secret = try? key.sharedSecretFromKeyAgreement(with: peerKey)
+        else {
+            throw CryptoVaultError.keyAgreementFailed
+        }
+        return secret.withUnsafeBytes { Data($0) }
     }
 
     /// Agrees between the private key saved under `tag` and `peerPublicKey`.
