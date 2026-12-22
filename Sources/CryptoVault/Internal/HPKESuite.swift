@@ -15,7 +15,7 @@ import Foundation
 ///
 /// CryptoKit throws on an all-zero or small-order X25519 point, on both the
 /// sealing and the opening side, so the library adds no check of its own.
-/// `HPKECipherTests` pins that behavior.
+/// `HPKEVectorTests` pins that behavior.
 @available(iOS 17.0, macOS 14.0, *)
 enum HPKESuite {
     static let ciphersuite = HPKE.Ciphersuite(
