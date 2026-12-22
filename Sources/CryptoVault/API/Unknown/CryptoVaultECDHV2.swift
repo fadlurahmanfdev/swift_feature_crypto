@@ -1,0 +1,75 @@
+//
+//  CryptoVaultECDHV2.swift
+//  CryptoVault
+//
+
+import CryptoKit
+import Foundation
+import Security
+
+/// ECDH P-256. A key is either inside the Secure Enclave and named by a tag, or
+/// a pair of bytes in memory that your app keeps.
+///
+/// ## What the library does (the flow)
+///
+/// Creates both kinds of key and agrees with the key named by a tag, inside the
+/// Secure Enclave. Rejects a peer public key that is not a point on the curve.
+///
+/// ## What your app decides (the contract)
+///
+/// The tag and how each public key reaches the other party. Use a tag of its
+/// own, never one that signs or encrypts. The shared secret is not a key:
+/// derive a key from it with HKDF before you encrypt anything. ECDH does not
+/// prove who the other party is.
+public struct CryptoVaultECDHV2: Sendable {
+    private static let algorithm = SecKeyAlgorithm.ecdhKeyExchangeStandard
+
+    public init() {}
+
+    /// Creates the key in the Secure Enclave and saves it in the Keychain.
+    ///
+    /// - Returns: The public key, 65 bytes, SEC 1 uncompressed.
+    /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`,
+    ///   `hardwareUnavailable`.
+    public func generateKey(tag: String) throws -> Data {
+        try CryptoVaultECIES().generateKey(tag: tag)
+    }
+
+    /// Creates a P-256 key pair in memory. It is not saved.
+    ///
+    /// Swift cannot zero `Data`, so keep the private key in the narrowest
+    /// scope.
+    ///
+    /// - Returns: The private key (32 bytes) and the public key (65 bytes).
+    public func generateKeyPair() -> (privateKey: Data, publicKey: Data) {
+        let key = P256.KeyAgreement.PrivateKey()
+        return (key.rawRepresentation, key.publicKey.x963Representation)
+    }
+
+    /// Agrees between the private key saved under `tag` and `peerPublicKey`.
+    /// The private key never leaves the Secure Enclave.
+    ///
+    /// - Parameter peerPublicKey: 65 bytes, SEC 1 uncompressed.
+    /// - Returns: The shared secret, 32 bytes.
+    /// - Throws: `keyUnavailable` if no key has this tag,
+    ///   `keyAgreementFailed` for every other failure.
+    public func sharedSecret(tag: String, peerPublicKey: Data) throws -> Data {
+        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
+            throw CryptoVaultError.keyUnavailable
+        }
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+        ]
+        guard peerPublicKey.count == 65, peerPublicKey.first == 0x04,
+              let peerKey = SecKeyCreateWithData(Data(peerPublicKey) as CFData, attributes as CFDictionary, nil),
+              SecKeyIsAlgorithmSupported(key, .keyExchange, Self.algorithm),
+              let secret = SecKeyCopyKeyExchangeResult(
+                  key, Self.algorithm, peerKey, [:] as CFDictionary, nil
+              ) as Data?
+        else {
+            throw CryptoVaultError.keyAgreementFailed
+        }
+        return secret
+    }
+}

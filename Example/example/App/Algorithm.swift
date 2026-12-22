@@ -89,21 +89,15 @@ extension Algorithm {
             ]
         ),
         Algorithm(
-            title: "ECDH and HKDF",
-            description: "Agree on a key, then encrypt both ways",
+            title: "ECDH P-256",
+            description: "Make a shared secret",
             icon: "arrow.left.arrow.right",
             demos: [
                 Demo(
-                    title: "X25519 keys in memory",
-                    description: "A one-time server key and a client key agree, then both directions encrypt",
-                    mode: .software,
-                    run: { try ECDHDemo.run() }
-                ),
-                Demo(
-                    title: "Client P-256 key in the enclave",
-                    description: "The client key lives in the Secure Enclave, the server uses a one-time P-256 key, then both directions encrypt",
+                    title: "Client secret",
+                    description: "Create the client P-256 key in the Secure Enclave (throws if it exists) and a server key pair in memory, then make the client secret",
                     mode: .secureEnclave,
-                    run: { try ECDHDemo.secureEnclave() }
+                    run: { try ECDHDemo.run() }
                 ),
             ]
         ),
