@@ -24,8 +24,8 @@ enum Ed25519Demo {
             log.add("already enrolled, the saved keys are reused")
         }
 
-        let message = Ed25519Contract.signedMessage(payload: Data("transfer 10 to account 42".utf8))
-        log.add("signed message: label | version | payload (\(message.count) bytes)")
+        let message = Data("transfer 10 to account 42".utf8)
+        log.add("message to sign (\(message.count) bytes)")
 
         guard let stored = try CryptoVaultKeychainDataStore().load(account: Ed25519Contract.keyAccount) else {
             throw CryptoVaultError.keyUnavailable
