@@ -77,20 +77,14 @@ extension Algorithm {
         ),
         Algorithm(
             title: "ECDSA P-256",
-            description: "Sign a login on the client, verify it on the server",
+            description: "Sign with a P-256 key and verify",
             icon: "signature",
             demos: [
                 Demo(
-                    title: "Client key in memory",
-                    description: "Enroll a key, sign a login, verify it, then swap roles",
-                    mode: .software,
-                    run: { try ECDSADemo.software() }
-                ),
-                Demo(
-                    title: "Client key in the enclave",
-                    description: "The same flow, with the P-256 key made inside the Secure Enclave",
+                    title: "Sign and verify",
+                    description: "Create a P-256 key in the Secure Enclave (throws if it exists), load it by tag, sign a password, verify it",
                     mode: .secureEnclave,
-                    run: { try ECDSADemo.secureEnclave() }
+                    run: { try ECDSADemo.run() }
                 ),
             ]
         ),

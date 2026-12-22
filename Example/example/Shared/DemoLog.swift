@@ -33,14 +33,6 @@ final class DemoLog {
         guard SecureEnclave.isAvailable else { throw CryptoVaultError.hardwareUnavailable }
     }
 
-    /// A signed message: its plain content, then the signature.
-    func addSigned(
-        _ who: String, label: String, keyID: UInt32, identifier: Data, challenge: Data, timestamp: Date, signature: Data
-    ) {
-        add("\(who) signed \"\(label)\": key ID \(keyID), identifier \(identifier.text), challenge \(challenge.hex), timestamp \(Int(timestamp.timeIntervalSince1970))")
-        add("  signature (\(signature.count) bytes, base64): \(signature.base64EncodedString())")
-    }
-
     /// One line per part of a payload.
     func addParts(_ parts: [(String, Data)]) {
         for (name, data) in parts {

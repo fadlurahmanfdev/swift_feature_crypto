@@ -129,7 +129,16 @@ What your app decides:
 - Where the verifying party gets the public key. Never take it from the message it protects.
 - Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
 
-`Example/example/ECDSA/ECDSAContract.swift` shows one app's contract, and `ECDSADemo.swift` runs enrollment, login and a role swap with the library, with a log line for each step.
+`CryptoVaultECDSAV2` is the short form. The key is created in the Secure Enclave and found by a tag:
+
+```swift
+let ecdsa = CryptoVaultECDSAV2()
+let publicKey = try ecdsa.generateKey(tag: "com.example.signing")
+let signature = try ecdsa.sign(messageBytes, tag: "com.example.signing")
+try CryptoVaultECDSAV2.verify(signature, for: messageBytes, publicKey: publicKey)
+```
+
+`Example/example/ECDSA/ECDSADemo.swift` runs this flow with a log line for each step.
 
 ## RSA key wrapping and signing
 
