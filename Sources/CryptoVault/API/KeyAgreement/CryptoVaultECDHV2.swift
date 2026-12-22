@@ -46,6 +46,22 @@ public struct CryptoVaultECDHV2: Sendable {
         return (key.rawRepresentation, key.publicKey.x963Representation)
     }
 
+    /// Derives a 32-byte key from a shared secret with HKDF-SHA256, for
+    /// AES-256.
+    ///
+    /// - Parameters:
+    ///   - sharedSecret: The result of `sharedSecret`.
+    ///   - salt: Fixed, not secret, and the same on both sides.
+    ///   - info: The bytes your app builds. They pass through unchanged.
+    public static func deriveKey(sharedSecret: Data, salt: Data, info: Data) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: sharedSecret),
+            salt: salt,
+            info: info,
+            outputByteCount: 32
+        )
+    }
+
     /// Agrees between an in-memory `privateKey` and `peerPublicKey`.
     ///
     /// - Parameter privateKey: 32 bytes, from `generateKeyPair`.

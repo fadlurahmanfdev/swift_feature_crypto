@@ -27,7 +27,7 @@ The algorithm has no roles. Do not put sender, recipient, initiator, responder, 
 ### Both halves, any party
 
 - Every scheme exposes both halves of its algorithm: sign and verify, encrypt and decrypt, create a key pair and agree. A caller on either side finds what it needs.
-- One public class per algorithm, named `CryptoVault<Algorithm>` (`CryptoVaultEd25519`, `CryptoVaultRSA`, `CryptoVaultHPKE`), holds every role of that algorithm. A role is never part of a type name. The half that needs no key of its own (verify, wrap, seal, encrypt to a public key) is `static`, so any party calls it without creating a key. The half that needs a key is an instance method. Supporting value types are named `CryptoVault<Algorithm><Thing>` (`CryptoVaultEd25519Configuration`, `CryptoVaultECDHAgreement`). Only public types carry the prefix. Internal types keep their names.
+- One public class per algorithm, named `CryptoVault<Algorithm>` (`CryptoVaultEd25519`, `CryptoVaultRSA`, `CryptoVaultHPKE`), holds every role of that algorithm. A role is never part of a type name. The half that needs no key of its own (verify, wrap, seal, encrypt to a public key) is `static`, so any party calls it without creating a key. The half that needs a key is an instance method. Supporting value types are named `CryptoVault<Algorithm><Thing>` (`CryptoVaultEd25519Configuration`, `CryptoVaultRSAConfiguration`). Only public types carry the prefix. Internal types keep their names.
 - When one service needs two keys for two jobs, the class keeps two slots with their own calls and their own wrapping keys, as `CryptoVaultRSA` does for signing and unwrapping. One key never does both jobs.
 - One key type serves every role. The type does not know whether the key is ephemeral, one-time or registered. Lifetime and storage belong to the app.
 - A type that exists for one side of the algorithm, such as the key store behind a signing key, is named for what it does and never for who calls it.
@@ -40,8 +40,8 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
-| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
+| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDHV2`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
+| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks, one uniform error |
 
 Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/CryptoVaultRSA.swift`. A new scheme adds its own folder. Types shared by several schemes (`CryptoVaultKeyProtection`, `CryptoVaultUserAuthentication`, `CryptoVaultDataAccessibility`) stay at the root of `Model/`, and `Internal/` stays flat.
@@ -52,14 +52,13 @@ Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault
 - Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `CryptoVaultECIES`, `CryptoVaultKeychainDataStore` or another scheme.
 - Liskov: every `CryptoVaultSecureDataStore` passes `SecureDataStoreConformance` (no overwrite, a missing account is `nil`, delete is idempotent, services are isolated). Add the conformance test to every new store.
 - Interface segregation: protocols stay small (`CryptoVaultSecureDataStore` has three methods). A scheme class offers only the calls of its own algorithm, the internal vault protocols (`SeedVault`, `ECDSAKeyStore`, `RSAKeyVault`) stay small, and a store never sees keys.
-- Dependency inversion: a public type that needs the Keychain or the Secure Enclave takes it as an internal protocol (`SeedVault`, `ECDSAKeyStore`, `WrappingKeyVault`) through an internal `init(configuration:vault:)`. Unit tests inject an in-memory double and run without a device.
+- Dependency inversion: a public type that needs the Keychain or the Secure Enclave takes it as an internal protocol through an internal `init(configuration:vault:)`. Unit tests inject an in-memory double and run without a device.
 
 ## Hardware and software keys
 
 - The Secure Enclave holds P-256 keys only, created inside the chip and never exported. It cannot hold an AES key, an Ed25519 seed or an RSA key. Use the enclave key directly when the job is P-256 signing or agreement. For every other key, wrap it with an enclave P-256 key and store only the wrapped bytes.
 - A device without a Secure Enclave gets a non-extractable software wrapping key and the level `CryptoVaultKeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
 - A user authentication level needs the enclave. A software key cannot ask the user, so creation fails with `hardwareUnavailable`.
-- Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`, `<service>.rsa-signing.wrap`, `<service>.rsa-unwrapping.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` and `StoredRSAKeyRecordTests.testTheWrappingKeyTagsAreFixed` pin them.
 - Keychain items stay on this device and never sync. The library offers no weaker level.
 - A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.
 - Every wrapping call has its other half public: `CryptoVaultECIES.encrypt` for any party with the public key, `CryptoVaultECIES.decrypt` for the holder of the private key.

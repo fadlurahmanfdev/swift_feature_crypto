@@ -34,57 +34,6 @@ enum VectorLoader {
     }
 }
 
-/// A `WrappingKeyVault` that keeps a real ECIES key (software, in memory only).
-/// With `hardwareAvailable` it pretends to be the Secure Enclave: it reports
-/// `.hardware` and honours the same `hardwareUnavailable` rules, so the
-/// policy is tested without a chip.
-final class InMemoryWrappingKeyVault: WrappingKeyVault, @unchecked Sendable {
-    private let lock = NSLock()
-    private var key: SecKey?
-    private let hardwareAvailable: Bool
-
-    init(hardwareAvailable: Bool = false) {
-        self.hardwareAvailable = hardwareAvailable
-    }
-
-    func info() throws -> CryptoVaultECIESInfo? {
-        lock.lock(); defer { lock.unlock() }
-        return try key.map(report)
-    }
-
-    func create(requireHardware: Bool, authentication: UserAuthentication) throws -> CryptoVaultECIESInfo {
-        lock.lock(); defer { lock.unlock() }
-        guard hardwareAvailable || !(requireHardware || authentication != .none) else {
-            throw CryptoVaultError.hardwareUnavailable
-        }
-        let created = try SecKeyWrapping.makeKey(tag: nil, hardware: false)
-        key = created
-        return try report(created)
-    }
-
-    func wrap(_ secret: Data) throws -> Data {
-        lock.lock(); defer { lock.unlock() }
-        guard let key else { throw CryptoVaultError.keyUnavailable }
-        return try SecKeyWrapping.wrap(secret, with: key)
-    }
-
-    func unwrap(_ wrapped: Data) throws -> Data {
-        lock.lock(); defer { lock.unlock() }
-        guard let key else { throw CryptoVaultError.keyUnavailable }
-        return try SecKeyWrapping.unwrap(wrapped, with: key)
-    }
-
-    func remove() throws {
-        lock.lock(); defer { lock.unlock() }
-        key = nil
-    }
-
-    private func report(_ key: SecKey) throws -> CryptoVaultECIESInfo {
-        let info = try SecKeyWrapping.info(of: key)
-        return CryptoVaultECIESInfo(publicKey: info.publicKey, protection: hardwareAvailable ? .hardware : .software)
-    }
-}
-
 /// Shared storage for in-memory stores, so two stores with different services
 /// can be checked for isolation.
 final class InMemoryDataBacking: @unchecked Sendable {

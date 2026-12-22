@@ -22,7 +22,7 @@ Each layer uses only the layers below it.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSAV2`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
+| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSAV2`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDHV2`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
 | Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
@@ -182,32 +182,19 @@ What your app decides:
 
 ### P-256 key agreement
 
-The Secure Enclave holds P-256 keys only, so a party that needs a key agreement key in the enclave uses P-256. `CryptoVaultECDH` is created inside the Secure Enclave, kept as an opaque blob in the Keychain (this device only), and agrees as often as you call it. For a one-time key, create it, agree once and call `deleteKey`. `CryptoVaultX25519` is the in-memory pair, for apps that do not need the enclave.
+`CryptoVaultECDHV2` agrees with a P-256 key that lives inside the Secure Enclave, found by a tag, or with a key pair in memory. `deriveKey` turns the shared secret into a 32-byte AES key with HKDF-SHA256, and passes `salt` and `info` unchanged. The salt, the `info` and how each public key reaches the other party are the app's contract. The shared secret is not a key, so always derive one.
 
 ```swift
-let key = try CryptoVaultECDH(configuration: CryptoVaultECDHConfiguration(
-    service: "com.example.agreement", requireHardware: false,
-    publicKeyEncoding: .subjectPublicKeyInfo
-))
-let info = try key.keyInfo() ?? key.generateKey()   // give info.publicKey (91 bytes) to the other party
+let ecdh = CryptoVaultECDHV2()
+let clientPublicKey = try ecdh.generateSecureEnclaveKey(tag: tag)   // give it to the other party
+let server = ecdh.generateKeyPair()                                 // an in-memory key pair
 
-let other = try CryptoVaultECDH(configuration: CryptoVaultECDHConfiguration(
-    service: "com.example.agreement-other", requireHardware: false,
-    publicKeyEncoding: .subjectPublicKeyInfo
-))
-let otherInfo = try other.generateKey()                                       // the other party, with its own key
-let theirs = try other.agree(with: info.publicKey).deriveKey(salt: salt, info: infoBytes)
-let ours = try key.agree(with: otherInfo.publicKey).deriveKey(salt: salt, info: infoBytes)
+let clientSecret = try ecdh.sharedSecret(tag: tag, peerPublicKey: server.publicKey)
+let serverSecret = try ecdh.sharedSecret(privateKey: server.privateKey, peerPublicKey: clientPublicKey)
+let key = CryptoVaultECDHV2.deriveKey(sharedSecret: clientSecret, salt: salt, info: info)
 ```
 
-What the library does:
-- It returns a public key in the form you name: `.x963` (the 65-byte SEC 1 uncompressed point, CryptoKit's `x963Representation`) or `.subjectPublicKeyInfo` (91 bytes, a fixed 26-byte header and the point, the form of Android's `getEncoded()`, Java, OpenSSL and CryptoKit's `derRepresentation`).
-- It accepts a peer key in either form, as long as it is a point on the curve. A changed header byte, a wrong length, a first point byte other than `0x04` or a point off the curve throws `CryptoVaultError.keyAgreementFailed`, the same error for every failure.
-- A `CryptoVaultECDH` agrees many times and reports `CryptoVaultKeyProtection.hardware`, or `.software` where there is no Secure Enclave.
-- It derives each key with HKDF-SHA256 and passes `salt` and `info` unchanged.
-- A lost or invalidated key throws `CryptoVaultError.keyUnavailable`.
-
-What your app decides is the same as for X25519, plus the service name, `requireHardware`, the form of the public key and how the public key is registered and rotated. Use one form for every party and put that form into `info`. The same key in two forms gives two `info` values and two different keys. A key that stays on one side gives forward secrecy only if the other side deletes its key after each exchange.
+A peer public key that is not a 65-byte SEC 1 uncompressed point on the curve throws `CryptoVaultError.keyAgreementFailed`, the same error for every failure. A missing Secure Enclave key throws `keyUnavailable`. A key that stays on one side gives forward secrecy only if the other side drops its key after each exchange.
 
 
 ## Protecting keys with the Secure Enclave
@@ -220,7 +207,7 @@ The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 
 | AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultSecureEnclaveKeyStore`) |
 | Ed25519 seed | Encrypted to a Secure Enclave key (`CryptoVaultEd25519` does it) |
 | X25519 key pair | In memory, for one exchange |
-| P-256 agreement key | Inside the Secure Enclave, as an opaque blob (`CryptoVaultECDH`) |
+| P-256 agreement key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDHV2`) |
 
 Where there is no Secure Enclave (the Simulator, some devices), the key is a non-extractable software key and the library reports `CryptoVaultKeyProtection.software`.
 
