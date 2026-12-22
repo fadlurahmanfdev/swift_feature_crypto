@@ -2,179 +2,18 @@
 //  RSAContract.swift
 //  example
 //
-//  This file is the example app's own contract for RSA. CryptoVault does not
-//  know any of it. The library fixes the suite (OAEP and PSS with SHA-256),
-//  checks every public key, wraps a 256-bit key and signs the bytes it is
-//  given. This app decides the key encoding, the size policy, the envelope
-//  around the wrapped key, the bytes bound into the AES step, what the signed
-//  bytes hold, how long a challenge lives, and which keys it accepts.
-//
-//  RSADemo.swift runs both parties with the library.
+//  This app's own choices for the RSA demo. CryptoVault does not know them.
 //
 
-import CryptoKit
-import CryptoVault
 import Foundation
 
-// MARK: - Decisions this app made
-
 enum RSAContract {
-    /// Envelope and payload version. Neither side reads the suite from the
-    /// message.
-    static let version: UInt8 = 0x01
+    /// The tag of the P-256 key in the Keychain.
+    static let keyTag = "com.example.rsa.p256"
 
-        /// Only the mobile client keeps its keys in the Keychain. The server keys
-    /// are variables.
-    static let deviceService = "com.example.rsa-device"
+    /// The Keychain account that holds the encrypted RSA private key.
+    static let keyAccount = "rsa.key"
 
-    /// The size of the in-memory keys of the software flows. Smaller than the
-    /// goal of 3072 so that the demo does not wait, and above the 2048 minimum
-    /// this app accepts from a peer.
-    static let softwareModulusBitCount = 2048
-
-    /// The key IDs this app gives its parties. Four bytes is this app's choice.
-    static let serverKeyID: UInt32 = 1
-    static let deviceKeyID: UInt32 = 2
-
-    /// Every party uses this one encoding for public keys.
-    static let publicKeyEncoding = CryptoVaultRSAPublicKeyEncoding.subjectPublicKeyInfo
-
-    /// 3072 bits first. This app accepts a 2048-bit key when the device cannot
-    /// make a larger one, and logs the size it got. A high-value flow could use
-    /// `.require3072`.
-    static let modulus = CryptoVaultRSAModulusPolicy.allow2048Fallback
-
-    /// The example runs in the Simulator, so it accepts a software wrapping key.
-    static let requireHardware = false
-
-    /// `.none` keeps the demo free of prompts. A real app that guards a
-    /// high-value key would use `.userPresence`, which needs a Secure Enclave.
-    static let userAuthentication = CryptoVaultUserAuthentication.none
-
-    static let maximumMessageByteCount = 4_096
-
-    /// How long a party accepts an answer to its challenge, and how far the
-    /// timestamp in a signed message may be from its clock.
-    static let challengeLifetime: TimeInterval = 120
-    static let freshnessWindow: TimeInterval = 120
-
-    /// The smallest modulus this app accepts from a peer, and the protection
-    /// levels it accepts. Both are the peer's claim, not proof.
-    static let minimumPeerModulusBitCount = 2048
-    static let acceptedProtections: [CryptoVaultKeyProtection] = [.hardwareWrapped, .software]
-
-    /// One label per flow, so a payload or a signature made for one flow never
-    /// works in another.
-    static let wrapLabel = "example/v1/rsa-wrap"
-    static let wrapReplyLabel = "example/v1/rsa-wrap-reply"
-    static let enrollLabel = "example/v1/rsa-enroll"
-    static let loginLabel = "example/v1/rsa-login"
-    static let replyLabel = "example/v1/rsa-reply"
-
-    static let demoIdentifier = Data("user-42".utf8)
-
-    static func configuration(service: String) -> CryptoVaultRSAConfiguration {
-        CryptoVaultRSAConfiguration(
-            service: service,
-            requireHardware: requireHardware,
-            userAuthentication: userAuthentication,
-            modulus: modulus,
-            publicKeyEncoding: publicKeyEncoding
-        )
-    }
-
-    static func makeKeys(service: String) throws -> CryptoVaultRSA {
-        try CryptoVaultRSA(configuration: configuration(service: service), maximumMessageByteCount: maximumMessageByteCount)
-    }
-}
-
-// MARK: - Signed message and payload
-
-extension RSAContract {
-    /// The bytes that get signed. The layout is `SignedMessage`, with this
-    /// contract's labels, so both sides build the same bytes.
-    static func message(
-        label: String, keyID: UInt32, identifier: Data, challenge: Data, timestamp: Date
-    ) -> Data {
-        SignedMessage.build(
-            label: label, keyID: keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
-        )
-    }
-
-    /// What the device sends: `| version (1) | keyID (4) | signature (rest) |`.
-    static func payload(keyID: UInt32, signature: Data) -> Data {
-        var data = Data([version])
-        data.append(keyID.bigEndianBytes)
-        data.append(signature)
-        return data
-    }
-
-    static func parse(_ payload: Data) -> (keyID: UInt32, signature: Data)? {
-        let payload = Data(payload)
-        guard payload.count > 5, payload[0] == version else { return nil }
-        return (payload[1..<5].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }, Data(payload[5...]))
-    }
-}
-
-// MARK: - Envelope around the wrapped key
-
-/// The example app's envelope for a wrapped AES key and the data under it:
-///
-///     | version (1) | keyID (4) | wrapped key (modulus length) | nonce (12) | ciphertext (n) | tag (16) |
-///
-/// The library returns the wrapped key and the sealed bytes. The version, the
-/// key ID and the order are this app's. OAEP takes no context, so the context
-/// goes into the AES `aad`:
-///
-///     | version (1) | keyID (4) | len(label) (2) | label | len(identifier) (4) | identifier
-///     | len(challenge) (4) | challenge |
-///
-/// A payload cannot be opened under another label, key ID, identifier or
-/// challenge.
-enum RSAEnvelope {
-    static let headerByteCount = 1 + 4
-
-    static func aad(label: String, keyID: UInt32, identifier: Data, challenge: Data) -> Data {
-        let label = Data(label.utf8)
-        var aad = Data([RSAContract.version])
-        aad.append(keyID.bigEndianBytes)
-        aad.append(UInt16(label.count).bigEndianBytes)
-        aad.append(label)
-        aad.append(UInt32(identifier.count).bigEndianBytes)
-        aad.append(identifier)
-        aad.append(UInt32(challenge.count).bigEndianBytes)
-        aad.append(challenge)
-        return aad
-    }
-
-    static func assemble(keyID: UInt32, wrapped: Data, sealed: Data) -> Data {
-        var payload = Data([RSAContract.version])
-        payload.append(keyID.bigEndianBytes)
-        payload.append(wrapped)
-        payload.append(sealed)
-        return payload
-    }
-
-    /// The reader knows the length of the wrapped key from its own key. Returns
-    /// `nil` for anything that is not an envelope this app wrote for `keyID`.
-    static func parse(
-        _ payload: Data, wrappedByteCount: Int, expectedKeyID: UInt32
-    ) -> (wrapped: Data, sealed: Data)? {
-        let payload = Data(payload)
-        let sealedStart = headerByteCount + wrappedByteCount
-        guard payload.count >= sealedStart + CryptoVaultAES.minimumSealedByteCount,
-              payload[0] == RSAContract.version,
-              payload[1..<5].reduce(UInt32(0), { ($0 << 8) | UInt32($1) }) == expectedKeyID
-        else {
-            return nil
-        }
-        return (Data(payload[headerByteCount..<sealedStart]), Data(payload[sealedStart...]))
-    }
-}
-
-extension FixedWidthInteger {
-    /// Big-endian bytes, the byte order every layout of this app uses.
-    var bigEndianBytes: Data {
-        withUnsafeBytes(of: bigEndian) { Data($0) }
-    }
+    /// The text the demo encrypts and signs.
+    static let plaintext = Data("P4ssw0rd!".utf8)
 }

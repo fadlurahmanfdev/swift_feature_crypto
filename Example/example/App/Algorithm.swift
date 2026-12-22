@@ -51,39 +51,27 @@ extension Algorithm {
         ),
         Algorithm(
             title: "RSA",
-            description: "Sign a login and wrap a key between client and server",
+            description: "Create a P-256 key and an RSA key",
             icon: "lock.doc",
             demos: [
                 Demo(
-                    title: "Client and server keys in memory",
-                    description: "Enroll, sign and verify with PSS, wrap an AES key both ways with OAEP",
-                    mode: .software,
-                    run: { try RSADemo.software() }
-                ),
-                Demo(
-                    title: "Client key wrapped by the enclave",
-                    description: "The same flow, with the client RSA key wrapped by a P-256 enclave key",
+                    title: "P-256 key and RSA key",
+                    description: "Create a P-256 key in the Secure Enclave (throws if it exists), then an RSA key in software",
                     mode: .secureEnclave,
-                    run: { try RSADemo.secureEnclave() }
+                    run: { try RSADemo.run() }
                 ),
             ]
         ),
         Algorithm(
             title: "Ed25519",
-            description: "Sign a login on the client, verify it on the server",
+            description: "Create a P-256 key and an Ed25519 key",
             icon: "checkmark.shield",
             demos: [
                 Demo(
-                    title: "Client key in memory",
-                    description: "Enroll a key, sign a login, verify it",
-                    mode: .software,
-                    run: { try Ed25519Demo.software() }
-                ),
-                Demo(
-                    title: "Client seed wrapped by the enclave",
-                    description: "The same flow, with the Ed25519 seed wrapped by a P-256 enclave key",
+                    title: "P-256 key and Ed25519 key",
+                    description: "Create a P-256 key in the Secure Enclave (throws if it exists), then an Ed25519 key in software",
                     mode: .secureEnclave,
-                    run: { try Ed25519Demo.secureEnclave() }
+                    run: { try Ed25519Demo.run() }
                 ),
             ]
         ),
@@ -127,12 +115,12 @@ extension Algorithm {
         ),
         Algorithm(
             title: "HPKE",
-            description: "Encrypt to a one-time server public key",
+            description: "Seal to a public key, open with the private key",
             icon: "envelope.badge.shield.half.filled",
             demos: [
                 Demo(
-                    title: "One-time key pair in memory",
-                    description: "Seal to the server's one-time public key, then open with its key pair",
+                    title: "Seal and open",
+                    description: "Create a recipient key pair in memory, seal to its public key, open with its private key",
                     mode: .software,
                     run: {
                         // CryptoKit HPKE needs iOS 17, and the app still targets iOS 16.
