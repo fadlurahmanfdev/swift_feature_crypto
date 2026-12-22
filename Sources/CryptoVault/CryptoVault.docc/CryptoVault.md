@@ -17,9 +17,9 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 
 ### Key protection
 
-- ``CryptoVaultP256``
-- ``CryptoVaultP256Configuration``
-- ``CryptoVaultP256Info``
+- ``CryptoVaultECIES``
+- ``CryptoVaultECIESConfiguration``
+- ``CryptoVaultECIESInfo``
 - ``CryptoVaultUserAuthentication``
 - ``CryptoVaultKeyProtection``
 - ``CryptoVaultSecureEnclaveKeyStore``
@@ -52,6 +52,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultEd25519Configuration``
 - ``CryptoVaultEd25519KeyInfo``
 - ``CryptoVaultECDSA``
+- ``CryptoVaultECDSAV2``
 - ``CryptoVaultECDSAConfiguration``
 - ``CryptoVaultECDSAFormat``
 - ``CryptoVaultECDSAPublicKeyEncoding``

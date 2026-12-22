@@ -1,5 +1,5 @@
 //
-//  CryptoVaultP256V2.swift
+//  CryptoVaultECIES.swift
 //  CryptoVault
 //
 
@@ -8,7 +8,7 @@ import Foundation
 /// Creates P-256 keys inside the Secure Enclave. Each key is named by a tag
 /// that your app chooses and keeps, because the tag is the only way to find the
 /// key again.
-public struct CryptoVaultP256V2: Sendable {
+public struct CryptoVaultECIES: Sendable {
     public init() {}
 
     /// Creates the key in the Secure Enclave and saves it in the Keychain.

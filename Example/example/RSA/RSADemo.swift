@@ -2,7 +2,7 @@
 //  RSADemo.swift
 //  example
 //
-//  Creates a P-256 key in the Secure Enclave with CryptoVaultP256V2, then an
+//  Creates a P-256 key in the Secure Enclave with CryptoVaultECIES, then an
 //  RSA key pair in software, logs both halves, encrypts a text with the
 //  public key and signs it with the private key, then encrypts the private
 //  key with the P-256 key and saves it in the Keychain. It then loads and
@@ -18,7 +18,7 @@ enum RSADemo {
     static func run() throws -> String {
         let log = DemoLog("RSA")
 
-        let p256PublicKey = try CryptoVaultP256V2().generateKey(tag: RSAContract.keyTag)  // throws keyAlreadyExists
+        let p256PublicKey = try CryptoVaultECIES().generateKey(tag: RSAContract.keyTag)  // throws keyAlreadyExists
         log.add("P-256 key created, public key (base64): \(p256PublicKey.base64EncodedString())")
 
         let key = try CryptoVaultRSAV2().generateKeyPair()
@@ -32,7 +32,7 @@ enum RSADemo {
         let signature = try CryptoVaultRSAV2().sign(RSAContract.plaintext, privateKey: key.privateKey)
         log.add("signature of \"\(RSAContract.plaintext.text)\" (\(signature.count) bytes, base64): \(signature.base64EncodedString())")
 
-        let encryptedKey = try CryptoVaultP256V2().encrypt(key.privateKey, tag: RSAContract.keyTag)
+        let encryptedKey = try CryptoVaultECIES().encrypt(key.privateKey, tag: RSAContract.keyTag)
         log.add("private key encrypted with the P-256 key (\(encryptedKey.count) bytes, base64): \(encryptedKey.base64EncodedString())")
 
         try CryptoVaultKeychainDataStoreV2().save(encryptedKey, account: RSAContract.keyAccount)
@@ -41,10 +41,10 @@ enum RSADemo {
         let stored = try CryptoVaultKeychainDataStoreV2().load(account: RSAContract.keyAccount)
         log.add("encrypted private key loaded from the Keychain, same as saved: \(stored == encryptedKey), base64: \(stored?.base64EncodedString() ?? "nil")")
 
-        let loadedP256PublicKey = try CryptoVaultP256V2().publicKey(tag: RSAContract.keyTag)
+        let loadedP256PublicKey = try CryptoVaultECIES().publicKey(tag: RSAContract.keyTag)
         log.add("P-256 public key loaded, same as created: \(loadedP256PublicKey == p256PublicKey)")
 
-        let decrypted = try CryptoVaultP256V2().decrypt(stored ?? Data(), tag: RSAContract.keyTag)
+        let decrypted = try CryptoVaultECIES().decrypt(stored ?? Data(), tag: RSAContract.keyTag)
         log.add("decrypted private key (base64): \(decrypted.base64EncodedString()), same as created: \(decrypted == key.privateKey)")
 
         let loadedPublicKey = try CryptoVaultRSAV2().publicKey(privateKey: decrypted)

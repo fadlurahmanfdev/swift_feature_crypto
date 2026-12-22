@@ -22,12 +22,12 @@ struct KeychainWrappingKeyVault: WrappingKeyVault {
         self.tag = Data("\(service).\(name).wrap".utf8)
     }
 
-    func info() throws -> CryptoVaultP256Info? {
+    func info() throws -> CryptoVaultECIESInfo? {
         guard let key = try SecKeyWrapping.loadKey(tag: tag) else { return nil }
         return try SecKeyWrapping.info(of: key)
     }
 
-    func create(requireHardware: Bool, authentication: CryptoVaultUserAuthentication) throws -> CryptoVaultP256Info {
+    func create(requireHardware: Bool, authentication: CryptoVaultUserAuthentication) throws -> CryptoVaultECIESInfo {
         try SecKeyWrapping.deleteKey(tag: tag)  // an orphan from an earlier failure
 
         // A software key cannot ask the user, so a user level needs the enclave.

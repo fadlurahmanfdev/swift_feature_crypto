@@ -29,7 +29,7 @@ final class KeychainWrappingKeyEndToEndTests: XCTestCase {
     }
 
     func testWrappingKeyEndToEndWithTheKeychain() throws {
-        let key = try CryptoVaultP256(configuration: CryptoVaultP256Configuration(
+        let key = try CryptoVaultECIES(configuration: CryptoVaultECIESConfiguration(
             service: service, requireHardware: false, userAuthentication: .none
         ))
         let info = try key.generateKey()
