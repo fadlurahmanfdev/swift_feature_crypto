@@ -1,5 +1,5 @@
 //
-//  Ed25519KeyInfo.swift
+//  CryptoVaultEd25519KeyInfo.swift
 //  CryptoVault
 //
 
@@ -10,14 +10,14 @@ import Foundation
 ///
 /// The library has no key ID. Whether a key has one, how wide it is and how it
 /// travels to the party that verifies is your contract.
-public struct Ed25519KeyInfo: Sendable, Equatable {
+public struct CryptoVaultEd25519KeyInfo: Sendable, Equatable {
     /// The raw 32-byte Ed25519 public key.
     public let publicKey: Data
 
     /// How the private key is protected on this device.
-    public let protection: KeyProtection
+    public let protection: CryptoVaultKeyProtection
 
-    init(publicKey: Data, protection: KeyProtection) {
+    init(publicKey: Data, protection: CryptoVaultKeyProtection) {
         self.publicKey = publicKey
         self.protection = protection
     }

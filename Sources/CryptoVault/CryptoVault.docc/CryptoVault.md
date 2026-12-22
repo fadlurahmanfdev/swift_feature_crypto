@@ -12,58 +12,52 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 
 ### Encryption
 
-- ``AESGCMCipher``
+- ``CryptoVaultAES``
+- ``CryptoVaultHPKE``
 
 ### Key protection
 
 - ``CryptoVaultP256``
 - ``CryptoVaultP256Configuration``
 - ``CryptoVaultP256Info``
-- ``UserAuthentication``
-- ``P256Encryptor``
-- ``SecureEnclaveKeyStore``
-- ``SecureEnclaveKeyStoreConfiguration``
-- ``SecureDataStore``
-- ``KeychainDataStore``
-- ``DataAccessibility``
+- ``CryptoVaultUserAuthentication``
+- ``CryptoVaultKeyProtection``
+- ``CryptoVaultSecureEnclaveKeyStore``
+- ``CryptoVaultSecureEnclaveKeyStoreConfiguration``
+- ``CryptoVaultSecureDataStore``
+- ``CryptoVaultKeychainDataStore``
+- ``CryptoVaultDataAccessibility``
 
 ### RSA
 
-- ``RSAKeyWrapper``
-- ``RSAUnwrappingKey``
-- ``RSASigner``
-- ``RSAVerifier``
-- ``RSAKeyConfiguration``
-- ``RSAModulusPolicy``
-- ``RSAPublicKeyEncoding``
-- ``RSAKeyInfo``
+- ``CryptoVaultRSA``
+- ``CryptoVaultRSAConfiguration``
+- ``CryptoVaultRSAModulusPolicy``
+- ``CryptoVaultRSAPublicKeyEncoding``
+- ``CryptoVaultRSAKeyInfo``
 
 ### Key agreement
 
-- ``X25519KeyPair``
-- ``X25519KeyAgreement``
-- ``P256KeyPair``
-- ``P256AgreementKey``
-- ``P256KeyAgreement``
-- ``P256AgreementConfiguration``
-- ``P256PublicKeyEncoding``
-- ``P256AgreementKeyInfo``
+- ``CryptoVaultX25519``
+- ``CryptoVaultX25519Agreement``
+- ``CryptoVaultECDH``
+- ``CryptoVaultECDHAgreement``
+- ``CryptoVaultECDHConfiguration``
+- ``CryptoVaultECDHPublicKeyEncoding``
+- ``CryptoVaultECDHKeyInfo``
 
 ### Signing
 
-- ``Ed25519Signer``
-- ``Ed25519Verifier``
-- ``Ed25519Configuration``
-- ``Ed25519KeyInfo``
-- ``ECDSASigner``
-- ``ECDSAVerifier``
-- ``ECDSAConfiguration``
-- ``ECDSAFormat``
-- ``ECDSAPublicKeyEncoding``
-- ``ECDSASignatureEncoding``
-- ``ECDSATwinPolicy``
-- ``ECDSAKeyInfo``
-- ``KeyProtection``
+- ``CryptoVaultEd25519``
+- ``CryptoVaultEd25519Configuration``
+- ``CryptoVaultEd25519KeyInfo``
+- ``CryptoVaultECDSA``
+- ``CryptoVaultECDSAConfiguration``
+- ``CryptoVaultECDSAFormat``
+- ``CryptoVaultECDSAPublicKeyEncoding``
+- ``CryptoVaultECDSASignatureEncoding``
+- ``CryptoVaultECDSATwinPolicy``
+- ``CryptoVaultECDSAKeyInfo``
 
 ### Errors
 

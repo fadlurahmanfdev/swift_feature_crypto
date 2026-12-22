@@ -14,7 +14,7 @@ The test is what the algorithm needs to finish its process. A value it cannot ru
 
 An example. The sealed form `nonce (12) | ciphertext (n) | tag (16)` is the output of AES-GCM, so the library owns it. A payload such as `version (1) | key ID (4) | nonce (12) | ciphertext | tag (16)` is a contract. AES-GCM needs neither the version nor the key ID. Another app may add a label or a device ID, or leave the version out. The library returns the sealed form and the app wraps it, as an app contract does in `Example/example/AES/AESContract.swift`.
 
-A second example. Protecting a secret with a Secure Enclave key needs an enclave key, an encrypt call, a decrypt call and a place for bytes. The library offers each as its own type (`CryptoVaultP256`, `P256Encryptor`, `KeychainDataStore`) and `SecureEnclaveKeyStore` composes them for opaque bytes: it creates the enclave key, encrypts, saves, loads and decrypts. It takes the secret as `Data` and never generates it, so the key of any algorithm fits. Making the secret, the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESDemo` in `Example/example/AES/AESDemo.swift` does. No type or function in `Sources/` may generate a secret, encrypt it and save it in one call.
+A second example. Protecting a secret with a Secure Enclave key needs an enclave key, an encrypt call, a decrypt call and a place for bytes. The library offers each as its own type (`CryptoVaultP256` holds the enclave key and has the encrypt and decrypt calls, `CryptoVaultKeychainDataStore` keeps the bytes) and `CryptoVaultSecureEnclaveKeyStore` composes them for opaque bytes: it creates the enclave key, encrypts, saves, loads and decrypts. It takes the secret as `Data` and never generates it, so the key of any algorithm fits. Making the secret, the account names, the stored layout, rotation and the retry rules are a flow, and a flow belongs to the app, as `AESDemo` in `Example/example/AES/AESDemo.swift` does. No type or function in `Sources/` may generate a secret, encrypt it and save it in one call.
 
 A contract value never gets a default, a builder or a constant in `Sources/`. It lives in `Example/example/AES/AESContract.swift` or `ECDH/ECDHContract.swift`, where the example shows it and prints it.
 
@@ -27,8 +27,10 @@ The algorithm has no roles. Do not put sender, recipient, initiator, responder, 
 ### Both halves, any party
 
 - Every scheme exposes both halves of its algorithm: sign and verify, encrypt and decrypt, create a key pair and agree. A caller on either side finds what it needs.
+- One public class per algorithm, named `CryptoVault<Algorithm>` (`CryptoVaultEd25519`, `CryptoVaultRSA`, `CryptoVaultHPKE`), holds every role of that algorithm. A role is never part of a type name. The half that needs no key of its own (verify, wrap, seal, encrypt to a public key) is `static`, so any party calls it without creating a key. The half that needs a key is an instance method. Supporting value types are named `CryptoVault<Algorithm><Thing>` (`CryptoVaultEd25519Configuration`, `CryptoVaultECDHAgreement`). Only public types carry the prefix. Internal types keep their names.
+- When one service needs two keys for two jobs, the class keeps two slots with their own calls and their own wrapping keys, as `CryptoVaultRSA` does for signing and unwrapping. One key never does both jobs.
 - One key type serves every role. The type does not know whether the key is ephemeral, one-time or registered. Lifetime and storage belong to the app.
-- A type that exists for one side of the algorithm, such as the key store of a signer, is named for what it does and never for who calls it.
+- A type that exists for one side of the algorithm, such as the key store behind a signing key, is named for what it does and never for who calls it.
 - Add a test where two parties swap roles and still agree or verify.
 
 ## Layers
@@ -38,29 +40,29 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
-| Schemes with key custody | `Ed25519Signer`, `ECDSASigner`, `RSASigner`, `RSAUnwrappingKey`, `SecureEnclaveKeyStore` | The scheme's flow and the life of one key |
-| Key custody | `CryptoVaultP256`, `KeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
-| Primitives | `AESGCMCipher`, `Ed25519Verifier`, `ECDSAVerifier`, `RSAKeyWrapper`, `RSAVerifier`, `X25519KeyPair`, `HPKECipher`, `P256Encryptor` | The algorithm, strict checks, one uniform error |
+| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
+| Key custody | `CryptoVaultP256` (with its static `encrypt`), `CryptoVaultKeychainDataStore`, internal `WrappingKeyVault`, `KeychainRecordStore` | Where key bytes live and how they are protected at rest |
+| Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks, one uniform error |
 
-Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/RSASigner.swift`. A new scheme adds its own folder. Types shared by several schemes (`KeyProtection`, `UserAuthentication`, `DataAccessibility`) stay at the root of `Model/`, and `Internal/` stays flat.
+Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/CryptoVaultRSA.swift`. A new scheme adds its own folder. Types shared by several schemes (`CryptoVaultKeyProtection`, `CryptoVaultUserAuthentication`, `CryptoVaultDataAccessibility`) stay at the root of `Model/`, and `Internal/` stays flat.
 
 ## SOLID in this package
 
-- Single responsibility: a type does one job. `CryptoVaultP256` protects bytes, `KeychainDataStore` keeps bytes, `AESGCMCipher` encrypts. A vault that signs, wraps and stores is three types.
-- Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `CryptoVaultP256`, `KeychainDataStore` or another scheme.
-- Liskov: every `SecureDataStore` passes `SecureDataStoreConformance` (no overwrite, a missing account is `nil`, delete is idempotent, services are isolated). Add the conformance test to every new store.
-- Interface segregation: protocols stay small (`SecureDataStore` has three methods). A signer never sees the wrap API, and a store never sees keys.
+- Single responsibility: a type does one job. `CryptoVaultP256` protects bytes, `CryptoVaultKeychainDataStore` keeps bytes, `CryptoVaultAES` encrypts. A vault that signs, wraps and stores is three types.
+- Open and closed: a new scheme adds types that compose the existing vaults and stores. It does not edit `CryptoVaultP256`, `CryptoVaultKeychainDataStore` or another scheme.
+- Liskov: every `CryptoVaultSecureDataStore` passes `SecureDataStoreConformance` (no overwrite, a missing account is `nil`, delete is idempotent, services are isolated). Add the conformance test to every new store.
+- Interface segregation: protocols stay small (`CryptoVaultSecureDataStore` has three methods). A scheme class offers only the calls of its own algorithm, the internal vault protocols (`SeedVault`, `ECDSAKeyStore`, `RSAKeyVault`) stay small, and a store never sees keys.
 - Dependency inversion: a public type that needs the Keychain or the Secure Enclave takes it as an internal protocol (`SeedVault`, `ECDSAKeyStore`, `WrappingKeyVault`) through an internal `init(configuration:vault:)`. Unit tests inject an in-memory double and run without a device.
 
 ## Hardware and software keys
 
 - The Secure Enclave holds P-256 keys only, created inside the chip and never exported. It cannot hold an AES key, an Ed25519 seed or an RSA key. Use the enclave key directly when the job is P-256 signing or agreement. For every other key, wrap it with an enclave P-256 key and store only the wrapped bytes.
-- A device without a Secure Enclave gets a non-extractable software wrapping key and the level `KeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
+- A device without a Secure Enclave gets a non-extractable software wrapping key and the level `CryptoVaultKeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
 - A user authentication level needs the enclave. A software key cannot ask the user, so creation fails with `hardwareUnavailable`.
 - Keychain tags of wrapping keys are fixed (`<service>.ed25519.wrap`, `<service>.ecdsa-p256.wrap`, `<service>.wrapping-key.wrap`, `<service>.rsa-signing.wrap`, `<service>.rsa-unwrapping.wrap`). Renaming one orphans every key already installed. `KeychainWrappingKeyVaultTests.testTagsAreFixed` and `StoredRSAKeyRecordTests.testTheWrappingKeyTagsAreFixed` pin them.
 - Keychain items stay on this device and never sync. The library offers no weaker level.
 - A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.
-- Every wrapping call has its other half public: `P256Encryptor.wrap` for any party with the public key, `CryptoVaultP256.unwrap` for the holder of the private key.
+- Every wrapping call has its other half public: `CryptoVaultP256.encrypt` for any party with the public key, `CryptoVaultP256.decrypt` for the holder of the private key.
 
 ## Conventions
 

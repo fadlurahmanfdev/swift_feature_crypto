@@ -31,7 +31,7 @@ final class HPKEServer {
 
     private struct Pending {
         let identifier: Data
-        let pair: HPKEKeyPair
+        let pair: CryptoVaultHPKE
         let expiresAt: Date
     }
 
@@ -44,7 +44,7 @@ final class HPKEServer {
 
     func issueChallenge(identifier: Data, now: Date = Date()) -> Challenge {
         let value = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
-        let pair = HPKEKeyPair()
+        let pair = CryptoVaultHPKE()
         let expiresAt = now.addingTimeInterval(HPKEContract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, pair: pair, expiresAt: expiresAt)
         log.add("server: one-time public key \(pair.publicKey.hex)")
@@ -107,10 +107,10 @@ enum HPKEDemo {
 
         let info = HPKEContract.info(identifier: identifier)
         let aad = HPKEContract.aad(challenge: challenge.value, identifier: identifier)
-        let sealed = try HPKECipher.seal(plaintext, to: challenge.publicKey, info: info, aad: aad)
+        let sealed = try CryptoVaultHPKE.seal(plaintext, to: challenge.publicKey, info: info, aad: aad)
         let payload = HPKEContract.payload(sealed: sealed)
 
-        let encEnd = 1 + HPKECipher.encapsulatedKeyByteCount, tagStart = payload.count - 16
+        let encEnd = 1 + CryptoVaultHPKE.encapsulatedKeyByteCount, tagStart = payload.count - 16
         log.add("plain text: \(plaintext.text)")
         log.add("payload (base64): \(payload.base64EncodedString())")
         log.add("  plain, in the payload: version \(payload[0]), encapsulated key \(payload.subdata(in: 1..<encEnd).hex)")

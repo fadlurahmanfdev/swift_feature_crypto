@@ -37,7 +37,7 @@ enum ECDHContract {
 
         var publicKeyByteCount: Int {
             switch self {
-            case .x25519: return X25519KeyPair.publicKeyByteCount
+            case .x25519: return CryptoVaultX25519.publicKeyByteCount
             case .p256: return p256PublicKeyEncoding.byteCount
             }
         }
@@ -46,11 +46,12 @@ enum ECDHContract {
     /// The form of a P-256 public key on the wire, in the payload and in
     /// `info`. SubjectPublicKeyInfo (91 bytes) is what an Android or Java
     /// server returns from `getEncoded()`, so it needs no conversion there.
-    static let p256PublicKeyEncoding = P256PublicKeyEncoding.subjectPublicKeyInfo
+    static let p256PublicKeyEncoding = CryptoVaultECDHPublicKeyEncoding.subjectPublicKeyInfo
 
     /// Names the client key in the Keychain for the P-256 suite. One service,
     /// one key.
     static let clientService = "com.example.ecdh-p256-client"
+    static let serverService = "com.example.ecdh-p256-server"
 
     /// Whether this app refuses a device without a Secure Enclave. The example
     /// runs in the Simulator, so it accepts the software fallback and logs the
@@ -124,7 +125,7 @@ enum ECDHContract {
     static func parse(_ payload: Data, suite: Suite = .x25519) -> (senderPublicKey: Data, sealed: Data)? {
         let payload = Data(payload)
         let keyEnd = 1 + suite.publicKeyByteCount
-        guard payload.count >= keyEnd + AESGCMCipher.minimumSealedByteCount,
+        guard payload.count >= keyEnd + CryptoVaultAES.minimumSealedByteCount,
               payload[0] == suite.version
         else {
             return nil

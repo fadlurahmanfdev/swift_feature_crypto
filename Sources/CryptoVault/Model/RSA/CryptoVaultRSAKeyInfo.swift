@@ -1,5 +1,5 @@
 //
-//  RSAKeyInfo.swift
+//  CryptoVaultRSAKeyInfo.swift
 //  CryptoVault
 //
 
@@ -11,21 +11,21 @@ import Foundation
 ///
 /// The library has no key ID. Whether a key has one, how wide it is and how it
 /// travels to the other party is your contract.
-public struct RSAKeyInfo: Sendable, Equatable {
-    /// The public key in `RSAKeyConfiguration.publicKeyEncoding`.
+public struct CryptoVaultRSAKeyInfo: Sendable, Equatable {
+    /// The public key in `CryptoVaultRSAConfiguration.publicKeyEncoding`.
     public let publicKey: Data
 
     /// The real size of the modulus in bits. It is 3072, or 2048 when
-    /// `RSAModulusPolicy.allow2048Fallback` was needed. Report it to the other
+    /// `CryptoVaultRSAModulusPolicy.allow2048Fallback` was needed. Report it to the other
     /// party, so that it can enforce its own policy.
     public let modulusBitCount: Int
 
     /// How the private key is protected on this device: `.hardwareWrapped`
     /// when a Secure Enclave key wraps it, `.software` otherwise. The Secure
     /// Enclave cannot hold an RSA key, so the level is never `.hardware`.
-    public let protection: KeyProtection
+    public let protection: CryptoVaultKeyProtection
 
-    init(publicKey: Data, modulusBitCount: Int, protection: KeyProtection) {
+    init(publicKey: Data, modulusBitCount: Int, protection: CryptoVaultKeyProtection) {
         self.publicKey = publicKey
         self.modulusBitCount = modulusBitCount
         self.protection = protection

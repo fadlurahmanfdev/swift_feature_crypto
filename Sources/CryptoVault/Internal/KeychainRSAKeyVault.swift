@@ -34,8 +34,8 @@ struct KeychainRSAKeyVault: RSAKeyVault {
         KeychainWrappingKeyVault(service: service, name: purpose.name)
     }
 
-    private func items() throws -> KeychainDataStore {
-        try KeychainDataStore(service: service, accessibility: .whenUnlockedThisDeviceOnly)
+    private func items() throws -> CryptoVaultKeychainDataStore {
+        try CryptoVaultKeychainDataStore(service: service, accessibility: .whenUnlockedThisDeviceOnly)
     }
 
     func record() throws -> StoredRSAKeyRecord? {
@@ -50,7 +50,7 @@ struct KeychainRSAKeyVault: RSAKeyVault {
         privateKey: Data,
         publicKey: Data,
         requireHardware: Bool,
-        authentication: UserAuthentication
+        authentication: CryptoVaultUserAuthentication
     ) throws -> StoredRSAKeyRecord {
         guard try record() == nil else {
             throw CryptoVaultError.keyAlreadyExists

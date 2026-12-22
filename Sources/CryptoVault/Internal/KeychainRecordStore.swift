@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Keeps one `StoredKeyRecord` through a `KeychainDataStore` (this device
+/// Keeps one `StoredKeyRecord` through a `CryptoVaultKeychainDataStore` (this device
 /// only, unlocked only, never synced). The service and the account name are the
 /// only things that tell two records apart. Shared by the Ed25519 and the ECDSA
 /// vaults. It only adds the record encoding on top of the store.
@@ -32,7 +32,7 @@ struct KeychainRecordStore: Sendable {
         try items().delete(account: account)
     }
 
-    private func items() throws -> KeychainDataStore {
-        try KeychainDataStore(service: service, accessibility: .whenUnlockedThisDeviceOnly)
+    private func items() throws -> CryptoVaultKeychainDataStore {
+        try CryptoVaultKeychainDataStore(service: service, accessibility: .whenUnlockedThisDeviceOnly)
     }
 }

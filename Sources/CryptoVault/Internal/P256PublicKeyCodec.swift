@@ -18,7 +18,7 @@ enum P256PublicKeyCodec {
     ])
 
     /// `x963` is a 65-byte point from CryptoKit or from a stored record.
-    static func encode(x963: Data, as encoding: P256PublicKeyEncoding) -> Data {
+    static func encode(x963: Data, as encoding: CryptoVaultECDHPublicKeyEncoding) -> Data {
         switch encoding {
         case .x963: return x963
         case .subjectPublicKeyInfo: return spkiHeader + x963
@@ -32,9 +32,9 @@ enum P256PublicKeyCodec {
         let data = Data(data)
         let point: Data
         switch data.count {
-        case P256PublicKeyEncoding.x963.byteCount:
+        case CryptoVaultECDHPublicKeyEncoding.x963.byteCount:
             point = data
-        case P256PublicKeyEncoding.subjectPublicKeyInfo.byteCount where data.prefix(spkiHeader.count) == spkiHeader:
+        case CryptoVaultECDHPublicKeyEncoding.subjectPublicKeyInfo.byteCount where data.prefix(spkiHeader.count) == spkiHeader:
             point = Data(data.dropFirst(spkiHeader.count))
         default:
             return nil

@@ -1,5 +1,5 @@
 //
-//  P256KeyAgreement.swift
+//  CryptoVaultECDHAgreement.swift
 //  CryptoVault
 //
 
@@ -7,21 +7,21 @@ import CryptoKit
 import Foundation
 
 /// The result of one P-256 key agreement. It holds the shared secret and
-/// turns it into keys. It is returned by `P256KeyPair.agree(with:)` and
-/// `P256AgreementKey.agree(with:)`, and both parties reach the same keys.
+/// turns it into keys. It is returned by `CryptoVaultECDH.agree(with:)`, and both parties reach
+/// the same keys.
 ///
 /// ## What the library does (the flow)
 ///
 /// - Derives each key with HKDF-SHA256 from the shared secret, the `salt` and
 ///   the `info` you pass. Each call returns 32 bytes as a `SymmetricKey`, the
-///   size `AESGCMCipher` needs.
+///   size `CryptoVaultAES` needs.
 /// - Passes `salt` and `info` to HKDF unchanged.
 ///
 /// ## What your app decides (the contract)
 ///
 /// - The `salt` and the `info` bytes: a label, both public keys, the
 ///   identifiers, a challenge and the purpose of the key. Put the public keys
-///   in `info` in one form that every party uses (see `P256PublicKeyEncoding`),
+///   in `info` in one form that every party uses (see `CryptoVaultECDHPublicKeyEncoding`),
 ///   in an order both parties build the same way. Two forms of the same key
 ///   give two different `info` values and two different keys. One purpose per key, so a key never does two
 ///   jobs.
@@ -30,7 +30,7 @@ import Foundation
 ///
 /// Swift cannot zero a `SharedSecret` or a `SymmetricKey`. Derive the keys
 /// you need and release the agreement early.
-public struct P256KeyAgreement {
+public struct CryptoVaultECDHAgreement {
     /// The size of a derived key in bytes.
     public static let derivedKeyByteCount = 32
 
@@ -56,7 +56,7 @@ public struct P256KeyAgreement {
 
     /// Checks the peer public key and agrees. Shared by the software pair and
     /// the stored key, so both run the same checks.
-    static func agree(using key: some P256AgreementPrivateKey, with peerPublicKey: Data) throws -> P256KeyAgreement {
+    static func agree(using key: some P256AgreementPrivateKey, with peerPublicKey: Data) throws -> CryptoVaultECDHAgreement {
         // An uncompressed SEC 1 point, bare or inside the fixed SPKI header.
         // CryptoKit then rejects a point that is not on the curve, and the
         // point at infinity has no such form.
@@ -65,7 +65,7 @@ public struct P256KeyAgreement {
         else {
             throw CryptoVaultError.keyAgreementFailed
         }
-        return P256KeyAgreement(sharedSecret: secret)
+        return CryptoVaultECDHAgreement(sharedSecret: secret)
     }
 }
 

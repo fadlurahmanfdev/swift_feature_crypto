@@ -1,5 +1,5 @@
 //
-//  DataAccessibility.swift
+//  CryptoVaultDataAccessibility.swift
 //  CryptoVault
 //
 
@@ -10,7 +10,7 @@ import Foundation
 /// The library offers nothing weaker.
 ///
 /// Your app decides the level. The library has no default for it.
-public enum DataAccessibility: Sendable, Equatable {
+public enum CryptoVaultDataAccessibility: Sendable, Equatable {
     /// Readable only while the device is unlocked.
     case whenUnlockedThisDeviceOnly
 

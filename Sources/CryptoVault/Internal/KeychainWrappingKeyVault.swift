@@ -27,7 +27,7 @@ struct KeychainWrappingKeyVault: WrappingKeyVault {
         return try SecKeyWrapping.info(of: key)
     }
 
-    func create(requireHardware: Bool, authentication: UserAuthentication) throws -> CryptoVaultP256Info {
+    func create(requireHardware: Bool, authentication: CryptoVaultUserAuthentication) throws -> CryptoVaultP256Info {
         try SecKeyWrapping.deleteKey(tag: tag)  // an orphan from an earlier failure
 
         // A software key cannot ask the user, so a user level needs the enclave.

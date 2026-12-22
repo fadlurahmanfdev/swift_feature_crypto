@@ -1,5 +1,5 @@
 //
-//  SecureDataStore.swift
+//  CryptoVaultSecureDataStore.swift
 //  CryptoVault
 //
 
@@ -10,7 +10,7 @@ import Foundation
 ///
 /// ## What the library does (the flow)
 ///
-/// `KeychainDataStore` is the library's implementation. Every conforming store
+/// `CryptoVaultKeychainDataStore` is the library's implementation. Every conforming store
 /// follows the same rules, and the package tests run one conformance suite
 /// against each of them:
 /// - `save` never overwrites. A second `save` to the same account throws
@@ -24,7 +24,7 @@ import Foundation
 /// The account names, what the bytes mean, the order in which you generate,
 /// wrap, save and load, and how you rotate. Inject your own store if you keep
 /// bytes somewhere else.
-public protocol SecureDataStore: Sendable {
+public protocol CryptoVaultSecureDataStore: Sendable {
     /// Keeps `data` under `account`.
     ///
     /// - Throws: `keyAlreadyExists` if the account already holds bytes, or

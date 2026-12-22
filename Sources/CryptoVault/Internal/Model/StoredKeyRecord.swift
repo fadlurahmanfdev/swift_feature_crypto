@@ -19,11 +19,11 @@ struct StoredKeyRecord: Sendable, Equatable {
     static let ed25519PublicKeyByteCount = 32
     static let ecdsaPublicKeyByteCount = 65
 
-    let protection: KeyProtection
+    let protection: CryptoVaultKeyProtection
     let publicKey: Data
     let keyData: Data
 
-    init(protection: KeyProtection, publicKey: Data, keyData: Data) {
+    init(protection: CryptoVaultKeyProtection, publicKey: Data, keyData: Data) {
         self.protection = protection
         self.publicKey = publicKey
         self.keyData = keyData
@@ -35,7 +35,7 @@ struct StoredKeyRecord: Sendable, Equatable {
         let headerByteCount = 1 + 1 + publicKeyByteCount
         guard data.count > headerByteCount,
               data[0] == Self.version,
-              let protection = KeyProtection(rawValue: data[1])
+              let protection = CryptoVaultKeyProtection(rawValue: data[1])
         else {
             return nil
         }

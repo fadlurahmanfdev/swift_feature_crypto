@@ -62,13 +62,13 @@ final class RSAParty {
             throw CryptoVaultError.wrappingFailed
         }
 
-        let aesKey = AESGCMCipher.generateKey()
+        let aesKey = CryptoVaultAES.generateKey()
         log.add("\(name): AES key (base64): \(aesKey.withUnsafeBytes { Data($0) }.base64EncodedString())")
         log.add("\(name): plain text: \(plaintext.text)")
 
         let aad = RSAEnvelope.aad(label: label, keyID: peerKeyID, identifier: identifier, challenge: challenge)
-        let sealed = try AESGCMCipher.encrypt(plaintext, using: aesKey, authenticating: aad)
-        let wrapped = try RSAKeyWrapper.wrap(aesKey, publicKey: peer.publicKey, encoding: RSAContract.publicKeyEncoding)
+        let sealed = try CryptoVaultAES.encrypt(plaintext, using: aesKey, authenticating: aad)
+        let wrapped = try CryptoVaultRSA.wrap(aesKey, publicKey: peer.publicKey, encoding: RSAContract.publicKeyEncoding)
         log.add("\(name): encrypted AES key (\(wrapped.count) bytes, base64): \(wrapped.base64EncodedString())")
 
         let payload = RSAEnvelope.assemble(keyID: peerKeyID, wrapped: wrapped, sealed: sealed)
@@ -104,7 +104,7 @@ final class RSAParty {
         log.add("\(name): AES key unwrapped (base64): \(aesKey.withUnsafeBytes { Data($0) }.base64EncodedString())")
 
         let aad = RSAEnvelope.aad(label: label, keyID: keyID, identifier: identifier, challenge: challenge)
-        let plaintext = try AESGCMCipher.decrypt(parts.sealed, using: aesKey, authenticating: aad)
+        let plaintext = try CryptoVaultAES.decrypt(parts.sealed, using: aesKey, authenticating: aad)
         log.add("\(name): decrypted: \(plaintext.text)")
         return plaintext
     }
@@ -201,7 +201,7 @@ final class RSARegistry {
         let message = RSAContract.message(
             label: label, keyID: parsed.keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        try RSAVerifier.verify(
+        try CryptoVaultRSA.verify(
             parsed.signature, for: message, publicKey: publicKey, encoding: RSAContract.publicKeyEncoding
         )
         log.add("server: \"\(label)\" verified")
@@ -259,16 +259,15 @@ enum RSADemo {
     }
 
     private static func enclaveIdentity(name: String, service: String, log: DemoLog) throws -> RSAIdentity {
-        let signer = try RSAContract.makeSigner(service: service)
-        let unwrappingKey = try RSAContract.makeUnwrappingKey(service: service)
+        let keys = try RSAContract.makeKeys(service: service)
         let start = Date()
-        let signingInfo = try signer.keyInfo() ?? signer.generateKey()
-        let unwrappingInfo = try unwrappingKey.keyInfo() ?? unwrappingKey.generateKey()
+        let signingInfo = try keys.signingKeyInfo() ?? keys.generateSigningKey()
+        let unwrappingInfo = try keys.unwrappingKeyInfo() ?? keys.generateUnwrappingKey()
         let seconds = String(format: "%.2f", Date().timeIntervalSince(start))
         log.add("\(name): keys wrapped by a P-256 enclave key (\(signingInfo.protection)), ready in \(seconds) s, \(signingInfo.modulusBitCount) bits. Signing public key (base64): \(signingInfo.publicKey.base64EncodedString())")
         return RSAIdentity(
             signing: RSAKeyFacts(signingInfo), unwrapping: RSAKeyFacts(unwrappingInfo),
-            sign: { try signer.sign($0) }, unwrap: { try unwrappingKey.unwrap($0) }
+            sign: { try keys.sign($0) }, unwrap: { try keys.unwrap($0) }
         )
     }
 
@@ -327,7 +326,7 @@ enum RSADemo {
         )
         let replySignature = try server.sign(message)
         log.addSigned("server", label: RSAContract.replyLabel, keyID: 0, identifier: identifier, challenge: loginChallenge.value, timestamp: replyTime, signature: replySignature)
-        try RSAVerifier.verify(replySignature, for: message, publicKey: server.signing.publicKey, encoding: RSAContract.publicKeyEncoding)
+        try CryptoVaultRSA.verify(replySignature, for: message, publicKey: server.signing.publicKey, encoding: RSAContract.publicKeyEncoding)
         log.add("client: server reply verified")
         return log.text
     }

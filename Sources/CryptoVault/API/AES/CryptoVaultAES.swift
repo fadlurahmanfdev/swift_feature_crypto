@@ -1,5 +1,5 @@
 //
-//  AESGCMCipher.swift
+//  CryptoVaultAES.swift
 //  CryptoVault
 //
 
@@ -38,7 +38,7 @@ import Foundation
 ///
 /// Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the
 /// narrowest scope.
-public enum AESGCMCipher {
+public enum CryptoVaultAES {
     static let keyByteCount = 32
     static let nonceByteCount = 12
     static let tagByteCount = 16

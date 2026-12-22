@@ -1,5 +1,5 @@
 //
-//  P256PublicKeyEncoding.swift
+//  CryptoVaultECDHPublicKeyEncoding.swift
 //  CryptoVault
 //
 
@@ -8,7 +8,7 @@ import Foundation
 /// How a P-256 public key is written down when the library returns it. Your
 /// app picks one, and every party uses it. A peer public key passed to
 /// `agree(with:)` may be in either form.
-public enum P256PublicKeyEncoding: Sendable, Equatable {
+public enum CryptoVaultECDHPublicKeyEncoding: Sendable, Equatable {
     /// SEC 1 uncompressed point: 65 bytes, the first one `0x04`. CryptoKit
     /// calls it `x963Representation`.
     case x963

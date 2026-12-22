@@ -1,5 +1,5 @@
 //
-//  KeychainDataStore.swift
+//  CryptoVaultKeychainDataStore.swift
 //  CryptoVault
 //
 
@@ -17,23 +17,23 @@ import Security
 ///   `storageFailed`.
 ///
 /// It does not encrypt. Save a secret only after you encrypted it, for
-/// example with `CryptoVaultP256`, or use `SecureEnclaveKeyStore`, which does
+/// example with `CryptoVaultP256`, or use `CryptoVaultSecureEnclaveKeyStore`, which does
 /// both.
 ///
 /// ## What your app decides (the contract)
 ///
 /// The service name, the accessibility level, the account names and what the
 /// bytes mean. The usual layout is a version, a key ID and the wrapped bytes.
-public struct KeychainDataStore: SecureDataStore {
+public struct CryptoVaultKeychainDataStore: CryptoVaultSecureDataStore {
     private let service: String
-    private let accessibility: DataAccessibility
+    private let accessibility: CryptoVaultDataAccessibility
 
     /// - Parameters:
     ///   - service: The Keychain service name. It must not be empty and must
     ///     not exceed 128 bytes.
     ///   - accessibility: When the items can be read.
     /// - Throws: `CryptoVaultError.invalidConfiguration`.
-    public init(service: String, accessibility: DataAccessibility) throws {
+    public init(service: String, accessibility: CryptoVaultDataAccessibility) throws {
         guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(service.utf8.count) else {
             throw CryptoVaultError.invalidConfiguration
         }

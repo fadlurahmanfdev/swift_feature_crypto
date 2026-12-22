@@ -33,10 +33,10 @@ enum AESContract {
 
     /// `.none` keeps the demo free of prompts. A real app that guards a
     /// high-value key would use `.userPresence`.
-    static let userAuthentication = UserAuthentication.none
+    static let userAuthentication = CryptoVaultUserAuthentication.none
 
     /// The encrypted key is readable only while the device is unlocked.
-    static let accessibility = DataAccessibility.whenUnlockedThisDeviceOnly
+    static let accessibility = CryptoVaultDataAccessibility.whenUnlockedThisDeviceOnly
 
     /// The authenticated data: `keyID (4) | len(label) (2) | label | context`.
     /// Sealing and opening must build it the same way, byte for byte.

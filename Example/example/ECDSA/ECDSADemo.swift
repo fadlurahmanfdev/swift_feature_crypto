@@ -33,7 +33,7 @@ final class DemoRegistry {
 
     private struct EnrolledKey {
         let publicKey: Data
-        let protection: KeyProtection
+        let protection: CryptoVaultKeyProtection
     }
 
     private var pending: [Data: Pending] = [:]
@@ -60,7 +60,7 @@ final class DemoRegistry {
     /// signed the registry's challenge.
     func enroll(
         publicKey: Data,
-        protection: KeyProtection,
+        protection: CryptoVaultKeyProtection,
         identifier: Data,
         challenge: Data,
         timestamp: Date,
@@ -121,7 +121,7 @@ final class DemoRegistry {
         let message = ECDSAContract.message(
             label: label, keyID: parsed.keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        try ECDSAVerifier.verify(parsed.signature, for: message, publicKey: publicKey, format: ECDSAContract.format)
+        try CryptoVaultECDSA.verify(parsed.signature, for: message, publicKey: publicKey, format: ECDSAContract.format)
         log.add("server: \"\(label)\" verified")
         return parsed.keyID
     }
@@ -143,7 +143,7 @@ enum ECDSADemo {
     /// same flow.
     private struct Client {
         let publicKey: Data
-        let protection: KeyProtection
+        let protection: CryptoVaultKeyProtection
         let sign: (Data) throws -> Data
     }
 
@@ -154,8 +154,8 @@ enum ECDSADemo {
         let timestamp: Date
     }
 
-    static func makeSigner(service: String) throws -> ECDSASigner {
-        try ECDSASigner(configuration: ECDSAConfiguration(
+    static func makeSigner(service: String) throws -> CryptoVaultECDSA {
+        try CryptoVaultECDSA(configuration: CryptoVaultECDSAConfiguration(
             service: service,
             requireHardware: false,
             maximumMessageByteCount: ECDSAContract.maximumMessageByteCount,
@@ -258,7 +258,7 @@ enum ECDSADemo {
         )
         let replySignature = try serverKey.signature(for: reply).derRepresentation
         log.addSigned("server", label: ECDSAContract.replyLabel, keyID: 0, identifier: identifier, challenge: challenge.value, timestamp: replyTime, signature: replySignature)
-        try ECDSAVerifier.verify(
+        try CryptoVaultECDSA.verify(
             replySignature, for: reply, publicKey: serverKey.publicKey.derRepresentation, format: ECDSAContract.format
         )
         log.add("client: server reply verified")

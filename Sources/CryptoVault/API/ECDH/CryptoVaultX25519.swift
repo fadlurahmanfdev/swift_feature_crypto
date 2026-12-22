@@ -1,5 +1,5 @@
 //
-//  X25519KeyPair.swift
+//  CryptoVaultX25519.swift
 //  CryptoVault
 //
 
@@ -11,7 +11,7 @@ import Foundation
 /// then call `agree(with:)` with the other party's public key.
 ///
 /// ```swift
-/// let pair = X25519KeyPair()
+/// let pair = CryptoVaultX25519()
 /// // send pair.publicKey, receive peerPublicKey
 /// let key = try pair.agree(with: peerPublicKey).deriveKey(salt: salt, info: info)
 /// ```
@@ -45,7 +45,7 @@ import Foundation
 ///
 /// Swift cannot zero a private key reliably. Keep the pair in the narrowest
 /// scope you can.
-public final class X25519KeyPair: @unchecked Sendable {
+public final class CryptoVaultX25519: @unchecked Sendable {
     /// The size of an X25519 public key.
     public static let publicKeyByteCount = 32
 
@@ -75,7 +75,7 @@ public final class X25519KeyPair: @unchecked Sendable {
     /// - Returns: The agreement, from which you derive keys.
     /// - Throws: `CryptoVaultError.keyAgreementFailed` for every failure,
     ///   including a pair that has already agreed.
-    public func agree(with peerPublicKey: Data) throws -> X25519KeyAgreement {
+    public func agree(with peerPublicKey: Data) throws -> CryptoVaultX25519Agreement {
         lock.lock()
         let key = privateKey
         privateKey = nil
@@ -99,6 +99,6 @@ public final class X25519KeyPair: @unchecked Sendable {
         guard !isAllZero else {
             throw CryptoVaultError.keyAgreementFailed
         }
-        return X25519KeyAgreement(sharedSecret: secret)
+        return CryptoVaultX25519Agreement(sharedSecret: secret)
     }
 }

@@ -24,7 +24,7 @@ enum ECDSAContract {
     static let deviceService = "com.example.ecdsa-device-key"
 
     /// The encodings and the twin policy. Every party uses this one format.
-    static let format = ECDSAFormat(publicKey: .subjectPublicKeyInfo, signature: .der, twin: .acceptBoth)
+    static let format = CryptoVaultECDSAFormat(publicKey: .subjectPublicKeyInfo, signature: .der, twin: .acceptBoth)
 
     static let maximumMessageByteCount = 4_096
 
@@ -42,7 +42,7 @@ enum ECDSAContract {
     /// Which protection levels the registry accepts. A real app can accept
     /// only hardware for a high-value flow, and ask for key attestation when
     /// it needs proof instead of the device's own claim.
-    static let acceptedProtections: [KeyProtection] = [.hardware, .software]
+    static let acceptedProtections: [CryptoVaultKeyProtection] = [.hardware, .software]
 
     static let demoIdentifier = Data("user-42".utf8)
 

@@ -1,5 +1,5 @@
 //
-//  UserAuthentication.swift
+//  CryptoVaultUserAuthentication.swift
 //  CryptoVault
 //
 
@@ -9,7 +9,7 @@ import Foundation
 /// enforces it when the key is used, so only a hardware key can honour it.
 ///
 /// Your app decides the level. The library has no default for it.
-public enum UserAuthentication: Sendable, Equatable {
+public enum CryptoVaultUserAuthentication: Sendable, Equatable {
     /// Using the key asks for nothing.
     case none
 

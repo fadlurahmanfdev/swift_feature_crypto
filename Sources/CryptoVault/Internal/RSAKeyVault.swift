@@ -22,7 +22,7 @@ protocol RSAKeyVault: Sendable {
         privateKey: Data,
         publicKey: Data,
         requireHardware: Bool,
-        authentication: UserAuthentication
+        authentication: CryptoVaultUserAuthentication
     ) throws -> StoredRSAKeyRecord
 
     /// Unwraps the PKCS#1 private key. Throws `keyUnavailable` when the key or

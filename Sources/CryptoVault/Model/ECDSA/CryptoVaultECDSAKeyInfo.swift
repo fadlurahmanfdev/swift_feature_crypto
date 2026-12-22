@@ -1,5 +1,5 @@
 //
-//  ECDSAKeyInfo.swift
+//  CryptoVaultECDSAKeyInfo.swift
 //  CryptoVault
 //
 
@@ -10,14 +10,14 @@ import Foundation
 ///
 /// The library has no key ID. Whether a key has one, how wide it is and how it
 /// travels to the party that verifies is your contract.
-public struct ECDSAKeyInfo: Sendable, Equatable {
-    /// The public key in the encoding of `ECDSAFormat.publicKey`.
+public struct CryptoVaultECDSAKeyInfo: Sendable, Equatable {
+    /// The public key in the encoding of `CryptoVaultECDSAFormat.publicKey`.
     public let publicKey: Data
 
     /// How the private key is protected on this device.
-    public let protection: KeyProtection
+    public let protection: CryptoVaultKeyProtection
 
-    init(publicKey: Data, protection: KeyProtection) {
+    init(publicKey: Data, protection: CryptoVaultKeyProtection) {
         self.publicKey = publicKey
         self.protection = protection
     }

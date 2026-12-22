@@ -33,7 +33,7 @@ enum RSAKeyCodec {
 
     /// Returns `nil` for anything that is not a well-formed key in `encoding`
     /// with a size in range and the exponent 65537.
-    static func publicKey(from data: Data, encoding: RSAPublicKeyEncoding) -> RSAPublicKeyDER? {
+    static func publicKey(from data: Data, encoding: CryptoVaultRSAPublicKeyEncoding) -> RSAPublicKeyDER? {
         let bytes = [UInt8](data)
         let pkcs1: [UInt8]
         switch encoding {
@@ -48,7 +48,7 @@ enum RSAKeyCodec {
     }
 
     /// Writes a validated key in `encoding`.
-    static func encode(_ key: RSAPublicKeyDER, as encoding: RSAPublicKeyEncoding) -> Data {
+    static func encode(_ key: RSAPublicKeyDER, as encoding: CryptoVaultRSAPublicKeyEncoding) -> Data {
         switch encoding {
         case .pkcs1:
             return key.pkcs1

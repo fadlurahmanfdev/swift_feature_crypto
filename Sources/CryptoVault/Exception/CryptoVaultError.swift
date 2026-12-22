@@ -18,8 +18,8 @@ public enum CryptoVaultError: Error, Equatable {
     /// programmer mistake, not a data failure.
     case invalidKey
 
-    /// Decryption failed. This is the only error `AESGCMCipher.decrypt`,
-    /// `HPKEKeyPair.open` and the input checks of `RSAUnwrappingKey.unwrap`
+    /// Decryption failed. This is the only error `CryptoVaultAES.decrypt`,
+    /// `CryptoVaultHPKE.open` and the input checks of `CryptoVaultRSA.unwrap`
     /// throw. It does not say why: a short input, a wrong key, a wrong `aad` or
     /// `info`, bad padding, a wrong unwrapped length and a changed byte all look
     /// the same to the caller.
@@ -34,11 +34,11 @@ public enum CryptoVaultError: Error, Equatable {
     // MARK: Signing (Ed25519, ECDSA P-256 and RSA)
 
     /// The message is larger than the configured `maximumMessageByteCount`
-    /// (`Ed25519Configuration`, `ECDSAConfiguration`) or the `RSASigner` limit.
+    /// (`CryptoVaultEd25519Configuration`, `CryptoVaultECDSAConfiguration`) or the `CryptoVaultRSA` limit.
     /// Sign a digest of large data instead of the data.
     case messageTooLarge
 
-    /// This signer's service already holds a key of its scheme. A key is never overwritten
+    /// This service already holds a key of its scheme. A key is never overwritten
     /// silently: delete it first, which makes the next key a new enrollment.
     case keyAlreadyExists
 
@@ -61,7 +61,7 @@ public enum CryptoVaultError: Error, Equatable {
     case storageFailed
 
     /// The signature did not verify. This is the only error
-    /// `Ed25519Verifier.verify`, `ECDSAVerifier.verify` and `RSAVerifier.verify`
+    /// `CryptoVaultEd25519.verify`, `CryptoVaultECDSA.verify` and `CryptoVaultRSA.verify`
     /// throw. It does not say why: a wrong length, a bad encoding, a bad point,
     /// a wrong key, a twin signature refused by the policy, a public key out of
     /// range and a changed byte look the same.
@@ -69,14 +69,14 @@ public enum CryptoVaultError: Error, Equatable {
 
     // MARK: Key wrapping
 
-    /// Wrapping failed. This is the only error `P256Encryptor.wrap`,
-    /// `CryptoVaultP256.wrap` and `RSAKeyWrapper.wrap` throw. It does not say why:
+    /// Wrapping failed. This is the only error `CryptoVaultP256.encrypt`,
+    /// `CryptoVaultP256.encrypt` and `CryptoVaultRSA.wrap` throw. It does not say why:
     /// a public key of the wrong length, a point that is not on the curve, an
     /// RSA key that is too small, too large or has another exponent, and a
     /// failure of the Security framework look the same.
     case wrappingFailed
 
-    /// The user cancelled or failed the prompt that a `UserAuthentication`
+    /// The user cancelled or failed the prompt that a `CryptoVaultUserAuthentication`
     /// level asks for. The key is intact: ask again. Do not delete the key or
     /// treat the secret as lost.
     case userAuthenticationFailed
@@ -84,14 +84,14 @@ public enum CryptoVaultError: Error, Equatable {
     // MARK: X25519
 
     /// The key agreement failed. This is the only error
-    /// `X25519KeyPair.agree(with:)` throws. It does not say why: a peer key of
+    /// `CryptoVaultX25519.agree(with:)` throws. It does not say why: a peer key of
     /// the wrong length, a key CryptoKit cannot decode, an all-zero shared
     /// secret and a pair that has already agreed look the same.
     case keyAgreementFailed
 
     // MARK: HPKE
 
-    /// Sealing failed. This is the only error `HPKECipher.seal` throws. It
+    /// Sealing failed. This is the only error `CryptoVaultHPKE.seal` throws. It
     /// does not say why: a public key of the wrong length, a key CryptoKit
     /// cannot decode and a small-order key look the same.
     case encryptionFailed

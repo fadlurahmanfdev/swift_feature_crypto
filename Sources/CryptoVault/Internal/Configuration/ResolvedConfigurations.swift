@@ -15,7 +15,7 @@ struct ResolvedEd25519Configuration: Sendable, Equatable {
     let requireHardware: Bool
     let maximumMessageByteCount: Int
 
-    init(_ configuration: Ed25519Configuration) throws {
+    init(_ configuration: CryptoVaultEd25519Configuration) throws {
         let byteCount = configuration.service.utf8.count
         guard (1...Self.maximumServiceByteCount).contains(byteCount),
               configuration.maximumMessageByteCount >= 1
@@ -32,9 +32,9 @@ struct ResolvedECDSAConfiguration: Sendable, Equatable {
     let service: String
     let requireHardware: Bool
     let maximumMessageByteCount: Int
-    let format: ECDSAFormat
+    let format: CryptoVaultECDSAFormat
 
-    init(_ configuration: ECDSAConfiguration) throws {
+    init(_ configuration: CryptoVaultECDSAConfiguration) throws {
         let byteCount = configuration.service.utf8.count
         guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount),
               configuration.maximumMessageByteCount >= 1
@@ -51,7 +51,7 @@ struct ResolvedECDSAConfiguration: Sendable, Equatable {
 struct ResolvedWrappingKeyConfiguration: Sendable, Equatable {
     let service: String
     let requireHardware: Bool
-    let userAuthentication: UserAuthentication
+    let userAuthentication: CryptoVaultUserAuthentication
 
     init(_ configuration: CryptoVaultP256Configuration) throws {
         let byteCount = configuration.service.utf8.count
@@ -67,11 +67,11 @@ struct ResolvedWrappingKeyConfiguration: Sendable, Equatable {
 struct ResolvedRSAKeyConfiguration: Sendable, Equatable {
     let service: String
     let requireHardware: Bool
-    let userAuthentication: UserAuthentication
-    let modulus: RSAModulusPolicy
-    let publicKeyEncoding: RSAPublicKeyEncoding
+    let userAuthentication: CryptoVaultUserAuthentication
+    let modulus: CryptoVaultRSAModulusPolicy
+    let publicKeyEncoding: CryptoVaultRSAPublicKeyEncoding
 
-    init(_ configuration: RSAKeyConfiguration) throws {
+    init(_ configuration: CryptoVaultRSAConfiguration) throws {
         let byteCount = configuration.service.utf8.count
         guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount) else {
             throw CryptoVaultError.invalidConfiguration

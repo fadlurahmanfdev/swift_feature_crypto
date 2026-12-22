@@ -1,5 +1,5 @@
 //
-//  X25519KeyAgreement.swift
+//  CryptoVaultX25519Agreement.swift
 //  CryptoVault
 //
 
@@ -7,12 +7,12 @@ import CryptoKit
 import Foundation
 
 /// The result of an X25519 agreement. It holds the shared secret and turns it
-/// into keys with HKDF-SHA256. Get one from `X25519KeyPair.agree(with:)`.
+/// into keys with HKDF-SHA256. Get one from `CryptoVaultX25519.agree(with:)`.
 ///
 /// ## What the library does (the flow)
 ///
 /// - Derives each key with HKDF-SHA256 and returns 32 bytes as a
-///   `SymmetricKey`, ready for `AESGCMCipher`. The shared secret is never
+///   `SymmetricKey`, ready for `CryptoVaultAES`. The shared secret is never
 ///   returned and never used as a key.
 /// - Passes `salt` and `info` to HKDF exactly as given. The library adds no
 ///   label and builds no layout.
@@ -31,7 +31,7 @@ import Foundation
 ///
 /// Swift cannot zero `SharedSecret` or `SymmetricKey` reliably. Derive what you
 /// need and let this value go out of scope.
-public struct X25519KeyAgreement {
+public struct CryptoVaultX25519Agreement {
     /// The size of every derived key: 256 bits, the AES-256 key size.
     public static let derivedKeyByteCount = 32
 

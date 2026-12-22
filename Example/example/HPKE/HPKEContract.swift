@@ -73,7 +73,7 @@ enum HPKEContract {
     /// Checks the length and the version before the library is called.
     static func parse(_ payload: Data) -> Data? {
         let payload = Data(payload)
-        guard payload.count >= 1 + HPKECipher.minimumSealedByteCount,
+        guard payload.count >= 1 + CryptoVaultHPKE.minimumSealedByteCount,
               payload[0] == version
         else {
             return nil

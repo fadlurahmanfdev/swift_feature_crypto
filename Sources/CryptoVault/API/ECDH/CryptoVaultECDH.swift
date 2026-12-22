@@ -1,23 +1,23 @@
 //
-//  P256AgreementKey.swift
+//  CryptoVaultECDH.swift
 //  CryptoVault
 //
 
 import CryptoKit
 import Foundation
 
-/// A P-256 key for key agreement that outlives one exchange. It is created
-/// inside the Secure Enclave and never leaves it. Any party that needs such a
-/// key uses it the same way: create it once, give the public key to the other
-/// party, and call `agree(with:)` with the other party's public key. A party
-/// that needs a one-time key in memory uses `P256KeyPair` instead.
+/// A P-256 key for key agreement. It is created inside the Secure Enclave and
+/// never leaves it. Any party uses it the same way: create it once, give the
+/// public key to the other party, and call `agree(with:)` with the other
+/// party's public key. The key does not know how long it lives. To use a key
+/// for one exchange only, delete it with `deleteKey` afterwards.
 ///
 /// ## What the library does (the flow)
 ///
 /// - Creates the key inside the Secure Enclave and keeps only an opaque blob
 ///   in the Keychain (this device only, unlocked only, never synced). Where
 ///   there is no Secure Enclave it uses a software key wrapped by a
-///   non-extractable key, and reports `KeyProtection.software`. It never
+///   non-extractable key, and reports `CryptoVaultKeyProtection.software`. It never
 ///   hides the level.
 /// - Agrees with a peer public key, as often as you call it. The key is used
 ///   for agreement only, never for signing.
@@ -36,14 +36,15 @@ import Foundation
 /// - How the public key reaches the other party, how it is registered and
 ///   how it is rotated or revoked.
 /// - The salt, the `info` and the purpose of each derived key, see
-///   `P256KeyAgreement`.
-/// - That the other party uses a one-time key, so a later compromise of this
-///   key does not open earlier exchanges. A long-lived key on both sides gives
-///   the same keys every time.
+///   `CryptoVaultECDHAgreement`.
+/// - Whether a key lives for one exchange or many. A key on both sides that
+///   outlives an exchange gives the same derived keys every time, and a later
+///   compromise of it opens earlier exchanges. Use a new key per exchange for
+///   forward secrecy.
 ///
 /// Swift cannot zero `Data` or `SymmetricKey` reliably, so the scalar of a
 /// software key is cleared on a best-effort basis.
-public struct P256AgreementKey: Sendable {
+public struct CryptoVaultECDH: Sendable {
     private let configuration: ResolvedP256AgreementConfiguration
     private let store: any P256AgreementKeyStore
 
@@ -52,13 +53,13 @@ public struct P256AgreementKey: Sendable {
     /// - Parameter configuration: Options. Your app supplies every value.
     /// - Throws: `CryptoVaultError.invalidConfiguration` for an empty or
     ///   oversized service name.
-    public init(configuration: P256AgreementConfiguration) throws {
+    public init(configuration: CryptoVaultECDHConfiguration) throws {
         let resolved = try ResolvedP256AgreementConfiguration(configuration)
         self.configuration = resolved
         self.store = KeychainP256AgreementKeyStore(service: resolved.service)
     }
 
-    init(configuration: P256AgreementConfiguration, store: any P256AgreementKeyStore) throws {
+    init(configuration: CryptoVaultECDHConfiguration, store: any P256AgreementKeyStore) throws {
         self.configuration = try ResolvedP256AgreementConfiguration(configuration)
         self.store = store
     }
@@ -73,7 +74,7 @@ public struct P256AgreementKey: Sendable {
     /// - Throws: `keyAlreadyExists` if this service already has a key,
     ///   `hardwareUnavailable` if `requireHardware` is set and there is no
     ///   Secure Enclave, or `storageFailed`.
-    public func generateKey() throws -> P256AgreementKeyInfo {
+    public func generateKey() throws -> CryptoVaultECDHKeyInfo {
         guard try store.record() == nil else {
             throw CryptoVaultError.keyAlreadyExists
         }
@@ -84,7 +85,7 @@ public struct P256AgreementKey: Sendable {
     /// Reads the public facts of the key without loading the private key.
     ///
     /// - Returns: The key facts, or `nil` if there is no key.
-    public func keyInfo() throws -> P256AgreementKeyInfo? {
+    public func keyInfo() throws -> CryptoVaultECDHKeyInfo? {
         guard let record = try store.record() else { return nil }
         return info(for: record)
     }
@@ -96,7 +97,7 @@ public struct P256AgreementKey: Sendable {
     /// - Returns: The agreement, from which you derive keys.
     /// - Throws: `keyUnavailable` (no key, or the key is lost or invalidated)
     ///   or `keyAgreementFailed` for a bad peer key or a failed agreement.
-    public func agree(with peerPublicKey: Data) throws -> P256KeyAgreement {
+    public func agree(with peerPublicKey: Data) throws -> CryptoVaultECDHAgreement {
         guard let record = try store.record() else {
             throw CryptoVaultError.keyUnavailable
         }
@@ -104,11 +105,11 @@ public struct P256AgreementKey: Sendable {
         guard key.publicKey.x963Representation == record.publicKey else {
             throw CryptoVaultError.keyUnavailable
         }
-        return try P256KeyAgreement.agree(using: key, with: peerPublicKey)
+        return try CryptoVaultECDHAgreement.agree(using: key, with: peerPublicKey)
     }
 
-    private func info(for record: StoredKeyRecord) -> P256AgreementKeyInfo {
-        P256AgreementKeyInfo(
+    private func info(for record: StoredKeyRecord) -> CryptoVaultECDHKeyInfo {
+        CryptoVaultECDHKeyInfo(
             publicKey: P256PublicKeyCodec.encode(x963: record.publicKey, as: configuration.publicKeyEncoding),
             protection: record.protection
         )

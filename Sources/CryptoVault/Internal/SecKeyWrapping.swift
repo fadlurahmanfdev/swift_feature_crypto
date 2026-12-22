@@ -27,7 +27,7 @@ enum SecKeyWrapping {
     static func makeKey(
         tag: Data?,
         hardware: Bool,
-        authentication: UserAuthentication = .none
+        authentication: CryptoVaultUserAuthentication = .none
     ) throws -> SecKey {
         var privateAttributes: [String: Any] = [:]
 

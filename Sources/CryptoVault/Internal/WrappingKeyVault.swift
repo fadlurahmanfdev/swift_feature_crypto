@@ -19,7 +19,7 @@ protocol WrappingKeyVault: Sendable {
     /// - Throws: `hardwareUnavailable` when `requireHardware` or a user
     ///   authentication level needs the Secure Enclave and there is none, or
     ///   `storageFailed`.
-    func create(requireHardware: Bool, authentication: UserAuthentication) throws -> CryptoVaultP256Info
+    func create(requireHardware: Bool, authentication: CryptoVaultUserAuthentication) throws -> CryptoVaultP256Info
 
     /// Wraps with the public key. Needs no enclave and no user.
     func wrap(_ secret: Data) throws -> Data

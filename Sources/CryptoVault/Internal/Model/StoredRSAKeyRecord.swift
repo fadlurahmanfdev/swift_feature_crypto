@@ -19,11 +19,11 @@ struct StoredRSAKeyRecord: Sendable, Equatable {
     static let version: UInt8 = 0x01
     private static let headerByteCount = 1 + 1 + 2
 
-    let protection: KeyProtection
+    let protection: CryptoVaultKeyProtection
     let publicKey: Data
     let keyData: Data
 
-    init(protection: KeyProtection, publicKey: Data, keyData: Data) {
+    init(protection: CryptoVaultKeyProtection, publicKey: Data, keyData: Data) {
         self.protection = protection
         self.publicKey = publicKey
         self.keyData = keyData
@@ -35,7 +35,7 @@ struct StoredRSAKeyRecord: Sendable, Equatable {
         let data = Data(encoded)
         guard data.count > Self.headerByteCount,
               data[0] == Self.version,
-              let protection = KeyProtection(rawValue: data[1])
+              let protection = CryptoVaultKeyProtection(rawValue: data[1])
         else {
             return nil
         }

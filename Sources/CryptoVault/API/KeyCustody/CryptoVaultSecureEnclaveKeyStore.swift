@@ -1,5 +1,5 @@
 //
-//  SecureEnclaveKeyStore.swift
+//  CryptoVaultSecureEnclaveKeyStore.swift
 //  CryptoVault
 //
 
@@ -9,21 +9,21 @@ import Foundation
 /// the Secure Enclave. The bytes are whatever your app gives it: an AES key, an
 /// Ed25519 seed, an RSA private key, a token. It never looks inside them.
 ///
-/// It composes `CryptoVaultP256` (the enclave key) and `KeychainDataStore`
+/// It composes `CryptoVaultP256` (the enclave key) and `CryptoVaultKeychainDataStore`
 /// (the Keychain bytes). It does not generate your secret: make the key with
-/// its own scheme, for example `AESGCMCipher.generateKey()`, and pass the bytes.
+/// its own scheme, for example `CryptoVaultAES.generateKey()`, and pass the bytes.
 ///
 /// ## What the library does (the flow)
 ///
 /// - `save` creates the enclave key on first use, encrypts the secret to it
-///   (the output of `P256Encryptor`) and saves the encrypted bytes under the
+///   (the output of `CryptoVaultP256`) and saves the encrypted bytes under the
 ///   account. The plain secret is never stored.
 /// - `load` reads the encrypted bytes and decrypts them inside the Secure
-///   Enclave, applying the `UserAuthentication` level.
+///   Enclave, applying the `CryptoVaultUserAuthentication` level.
 /// - No overwrite. A second `save` to the same account throws
 ///   `CryptoVaultError.keyAlreadyExists`. Replacing means deleting first.
 /// - Where there is no Secure Enclave the key is a non-extractable software key
-///   and `keyInfo` reports `KeyProtection.software`. The library never hides it.
+///   and `keyInfo` reports `CryptoVaultKeyProtection.software`. The library never hides it.
 /// - Keychain items stay on this device and never sync.
 ///
 /// ## What your app decides (the contract)
@@ -42,24 +42,24 @@ import Foundation
 ///
 /// After `load` the secret is plain bytes in app memory. Swift cannot zero
 /// `Data` reliably, so use the secret and drop it.
-public struct SecureEnclaveKeyStore: Sendable {
+public struct CryptoVaultSecureEnclaveKeyStore: Sendable {
     private let key: CryptoVaultP256
-    private let store: any SecureDataStore
+    private let store: any CryptoVaultSecureDataStore
 
     /// - Throws: `CryptoVaultError.invalidConfiguration` for an empty or
     ///   oversized service name.
-    public init(configuration: SecureEnclaveKeyStoreConfiguration) throws {
+    public init(configuration: CryptoVaultSecureEnclaveKeyStoreConfiguration) throws {
         self.key = try CryptoVaultP256(configuration: CryptoVaultP256Configuration(
             service: configuration.service,
             requireHardware: configuration.requireHardware,
             userAuthentication: configuration.userAuthentication
         ))
-        self.store = try KeychainDataStore(
+        self.store = try CryptoVaultKeychainDataStore(
             service: configuration.service, accessibility: configuration.accessibility
         )
     }
 
-    init(key: CryptoVaultP256, store: any SecureDataStore) {
+    init(key: CryptoVaultP256, store: any CryptoVaultSecureDataStore) {
         self.key = key
         self.store = store
     }

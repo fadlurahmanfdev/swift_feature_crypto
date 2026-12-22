@@ -17,15 +17,15 @@ public struct CryptoVaultP256Configuration: Sendable, Equatable {
     /// When `true`, creating a key fails with
     /// `CryptoVaultError.hardwareUnavailable` on a device without a Secure
     /// Enclave. When `false`, the key falls back to a non-extractable software
-    /// key and reports `KeyProtection.software`.
+    /// key and reports `CryptoVaultKeyProtection.software`.
     public let requireHardware: Bool
 
     /// Whether unwrapping needs the user. Any level other than `.none` needs
     /// the Secure Enclave: on a device without one, creating the key fails with
     /// `CryptoVaultError.hardwareUnavailable`, whatever `requireHardware` says.
-    public let userAuthentication: UserAuthentication
+    public let userAuthentication: CryptoVaultUserAuthentication
 
-    public init(service: String, requireHardware: Bool, userAuthentication: UserAuthentication) {
+    public init(service: String, requireHardware: Bool, userAuthentication: CryptoVaultUserAuthentication) {
         self.service = service
         self.requireHardware = requireHardware
         self.userAuthentication = userAuthentication

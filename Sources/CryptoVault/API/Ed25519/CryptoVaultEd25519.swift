@@ -1,27 +1,28 @@
 //
-//  Ed25519Signer.swift
+//  CryptoVaultEd25519.swift
 //  CryptoVault
 //
 
 import CryptoKit
 import Foundation
 
-/// Creates one Ed25519 signing key and signs with it. Checking a signature is
-/// the other half of the scheme: any party calls `Ed25519Verifier`.
+/// Creates one Ed25519 signing key and signs with it. `verify` is the other
+/// half of the scheme. It is static, so any party that holds a public key calls
+/// it, with no key of its own.
 ///
 /// ## What the library does (the flow)
 ///
 /// - **Key storage.** The Secure Enclave cannot hold an Ed25519 key. The
-///   signer encrypts the 32-byte seed with a Secure Enclave P-256 key and
+///   library encrypts the 32-byte seed with a Secure Enclave P-256 key and
 ///   keeps only the wrapped bytes in the Keychain (this device only, unlocked
 ///   only, never synced). The seed exists as plain bytes in app memory for one
 ///   `sign` call, then is dropped. Where there is no Secure Enclave, the
-///   wrapping key is a non-extractable software key and the signer reports
-///   `KeyProtection.software`.
+///   wrapping key is a non-extractable software key and the handle reports
+///   `CryptoVaultKeyProtection.software`.
 /// - **Key generation.** The seed comes from a secure random source and the
 ///   public key is derived from it. A public key is never passed into the
 ///   signing call.
-/// - **Signing.** The signer signs the bytes you pass, unchanged. You never
+/// - **Signing.** `sign` signs the bytes you pass, unchanged. You never
 ///   supply a nonce. CryptoKit may add its own randomness, so the same message
 ///   can give different, equally valid signatures. Do not use signature bytes
 ///   as a message ID or a deduplication key.
@@ -30,6 +31,16 @@ import Foundation
 ///   before it is returned.
 /// - **No overwrite.** A key is never replaced. Replacing one means deleting it
 ///   first.
+/// - **Verification.** `verify` needs no key and reads nothing but its arguments:
+///   - Rejects a signature that is not 64 bytes and a public key that is not
+///     32 bytes.
+///   - Rejects a signature whose scalar half is not below the group order, a
+///     public key that does not decode to a point, and small-order or
+///     non-canonical points in the key or in the signature.
+///   - Verifies exactly the bytes you pass. It reads and parses nothing.
+///   - Applies the same strict profile that `sign` applies to its own
+///     signatures, so every party accepts and rejects the same inputs.
+///   - Throws one error for every failure, with no detail about the cause.
 ///
 /// ## What your app decides (the contract)
 ///
@@ -37,10 +48,21 @@ import Foundation
 /// the layout of the signed bytes, the label per flow, the key ID (if there is
 /// one, and how wide it is), the payload that carries the signature, the
 /// freshness window, the replay rule, and the size limit. The limit is set in
-/// `Ed25519Configuration`. The library enforces it and does not choose it.
+/// `CryptoVaultEd25519Configuration`. The library enforces it and does not choose it.
 ///
-/// One signer holds one key, named by `Ed25519Configuration.service`. To keep
-/// several keys, or to rotate, create a signer for each service.
+/// One value holds one key, named by `CryptoVaultEd25519Configuration.service`. To keep
+/// several keys, or to rotate, create one per service.
+///
+/// For `verify`, your app also decides:
+///
+/// - Where the public key comes from: a registry or another authenticated
+///   source, never the message it protects.
+/// - The layout of the signed bytes and the label per flow. Rebuild them from
+///   your own state, then verify. Do not act on the content before this call
+///   succeeds.
+/// - The freshness window, the challenge and the replay rule. A valid
+///   signature proves only that the key holder signed these bytes.
+/// - Which key may sign what. A valid signature grants no permission.
 ///
 /// ## Key loss
 ///
@@ -51,27 +73,27 @@ import Foundation
 ///
 /// Swift cannot zero `Data` reliably, so the seed is cleared on a best-effort
 /// basis.
-public struct Ed25519Signer: Sendable {
+public struct CryptoVaultEd25519: Sendable {
     private let configuration: ResolvedEd25519Configuration
     private let vault: any SeedVault
 
-    /// Creates a signer backed by the Keychain and the Secure Enclave.
+    /// Creates a key handle backed by the Keychain and the Secure Enclave.
     ///
     /// - Parameter configuration: Options. The defaults are fine for most apps.
     /// - Throws: `CryptoVaultError.invalidConfiguration` for an empty or
     ///   oversized service name, or a size limit below 1.
-    public init(configuration: Ed25519Configuration = Ed25519Configuration()) throws {
+    public init(configuration: CryptoVaultEd25519Configuration = CryptoVaultEd25519Configuration()) throws {
         let resolved = try ResolvedEd25519Configuration(configuration)
         self.configuration = resolved
         self.vault = KeychainSeedVault(service: resolved.service)
     }
 
-    init(configuration: Ed25519Configuration, vault: any SeedVault) throws {
+    init(configuration: CryptoVaultEd25519Configuration, vault: any SeedVault) throws {
         self.configuration = try ResolvedEd25519Configuration(configuration)
         self.vault = vault
     }
 
-    /// Creates the signing key for this signer's service.
+    /// Creates the signing key for this service.
     ///
     /// Run it once, before the first use, and register the returned public key
     /// and protection level with the party that verifies.
@@ -80,7 +102,7 @@ public struct Ed25519Signer: Sendable {
     /// - Throws: `keyAlreadyExists` if this service already has a key,
     ///   `hardwareUnavailable` if `requireHardware` is set and there is no
     ///   Secure Enclave, or `storageFailed`.
-    public func generateKey() throws -> Ed25519KeyInfo {
+    public func generateKey() throws -> CryptoVaultEd25519KeyInfo {
         guard try vault.record() == nil else {
             throw CryptoVaultError.keyAlreadyExists
         }
@@ -95,15 +117,15 @@ public struct Ed25519Signer: Sendable {
             publicKey: publicKey,
             requireHardware: configuration.requireHardware
         )
-        return Ed25519KeyInfo(publicKey: publicKey, protection: record.protection)
+        return CryptoVaultEd25519KeyInfo(publicKey: publicKey, protection: record.protection)
     }
 
     /// Reads the public facts of the key without unwrapping the seed.
     ///
     /// - Returns: The key facts, or `nil` if there is no key.
-    public func keyInfo() throws -> Ed25519KeyInfo? {
+    public func keyInfo() throws -> CryptoVaultEd25519KeyInfo? {
         guard let record = try vault.record() else { return nil }
-        return Ed25519KeyInfo(publicKey: record.publicKey, protection: record.protection)
+        return CryptoVaultEd25519KeyInfo(publicKey: record.publicKey, protection: record.protection)
     }
 
     /// Signs a message.
@@ -112,7 +134,7 @@ public struct Ed25519Signer: Sendable {
     /// unchanged. Never sign a parsed or re-encoded form.
     ///
     /// - Parameter message: The bytes to sign, at most
-    ///   `Ed25519Configuration.maximumMessageByteCount`.
+    ///   `CryptoVaultEd25519Configuration.maximumMessageByteCount`.
     /// - Returns: The raw 64-byte Ed25519 signature.
     /// - Throws: `messageTooLarge`, `keyUnavailable` (no key, or the key is
     ///   lost or invalidated) or `signingFailed`.
@@ -150,5 +172,20 @@ public struct Ed25519Signer: Sendable {
     /// register its public key again.
     public func deleteKey() throws {
         try vault.remove()
+    }
+    /// Verifies `signature` over `message` with `publicKey`.
+    ///
+    /// - Parameters:
+    ///   - signature: The raw 64-byte Ed25519 signature.
+    ///   - message: The exact bytes that were signed.
+    ///   - publicKey: The raw 32-byte Ed25519 public key.
+    /// - Throws: `CryptoVaultError.verificationFailed` for every failure.
+    public static func verify(_ signature: Data, for message: Data, publicKey: Data) throws {
+        // Re-base the indices so a Data slice behaves like a fresh Data.
+        guard Ed25519Verification.isValid(
+            signature: Data(signature), message: Data(message), publicKey: Data(publicKey)
+        ) else {
+            throw CryptoVaultError.verificationFailed
+        }
     }
 }

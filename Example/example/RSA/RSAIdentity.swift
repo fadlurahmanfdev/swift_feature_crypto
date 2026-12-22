@@ -6,7 +6,7 @@
 //  (the skill keeps them apart). The library has no in-memory RSA private
 //  key, because its keys always live wrapped in the Keychain. So the server
 //  holds plain Security keys in memory, and the software client does too. The
-//  enclave client holds the library's `RSASigner` and `RSAUnwrappingKey`.
+//  enclave client holds the library's `CryptoVaultRSA`.
 //
 //  Both kinds fit the same flow through this type. It is the example app's
 //  own, CryptoVault does not know it.
@@ -21,13 +21,13 @@ import Security
 struct RSAKeyFacts {
     let publicKey: Data
     let modulusBitCount: Int
-    let protection: KeyProtection
+    let protection: CryptoVaultKeyProtection
 
-    init(_ info: RSAKeyInfo) {
+    init(_ info: CryptoVaultRSAKeyInfo) {
         self.init(publicKey: info.publicKey, modulusBitCount: info.modulusBitCount, protection: info.protection)
     }
 
-    init(publicKey: Data, modulusBitCount: Int, protection: KeyProtection) {
+    init(publicKey: Data, modulusBitCount: Int, protection: CryptoVaultKeyProtection) {
         self.publicKey = publicKey
         self.modulusBitCount = modulusBitCount
         self.protection = protection

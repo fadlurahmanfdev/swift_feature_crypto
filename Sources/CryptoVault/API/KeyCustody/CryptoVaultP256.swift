@@ -8,27 +8,36 @@ import Foundation
 
 /// Holds one P-256 key. The name is the curve, not a job, so the same key type
 /// can take more operations later. Today it decrypts. Encrypting to its public
-/// key is the other half: any party calls `P256Encryptor`.
+/// key is the other half: any party that holds the public key calls the static
+/// `encrypt(_:publicKey:)`, with no key of its own.
 ///
 /// The Secure Enclave holds P-256 keys only, so it cannot hold an AES key, an
 /// Ed25519 seed or an RSA key. It holds this key, and any secret bytes are
 /// encrypted to it. This type does those two things and nothing else. It does
 /// not generate your secret and it does not save the encrypted bytes: use a
-/// `SecureDataStore` such as `KeychainDataStore`, or `SecureEnclaveKeyStore`
+/// `CryptoVaultSecureDataStore` such as `CryptoVaultKeychainDataStore`, or `CryptoVaultSecureEnclaveKeyStore`
 /// when you want both in one place.
 ///
 /// ## What the library does (the flow)
 ///
 /// - Key storage. The key is created inside the Secure Enclave and never
 ///   leaves it. Where there is none, it is a non-extractable software key in
-///   the Keychain and the key reports `KeyProtection.software`. Either way the
+///   the Keychain and the key reports `CryptoVaultKeyProtection.software`. Either way the
 ///   Keychain item stays on this device, readable while the device is unlocked,
 ///   and never syncs.
 /// - Encrypting. `encrypt` uses the key's own public key, which needs no
 ///   enclave and no user. The algorithm and the output are those of
-///   `P256Encryptor`.
+///   `encrypt(_:publicKey:)`.
+/// - Encrypting to a public key. `encrypt(_:publicKey:)` fixes the algorithm:
+///   ECIES on P-256 with a fresh ephemeral key per call, X9.63 key derivation
+///   with SHA-256, AES-GCM. You supply no nonce and no key derivation input.
+///   It returns `ephemeral public key (65) | ciphertext (n) | tag (16)` as the
+///   Security framework produces it. The bytes only open on Apple platforms.
+///   It checks the public key before use: 65 bytes, uncompressed, on the
+///   curve, not the point at infinity, not another curve. It throws one error
+///   for every failure and never says why.
 /// - Decrypting. `decrypt` runs inside the Secure Enclave for a hardware key
-///   and applies the `UserAuthentication` level.
+///   and applies the `CryptoVaultUserAuthentication` level.
 /// - No overwrite. A key is never replaced. Replacing one means deleting it
 ///   first.
 ///
@@ -36,7 +45,12 @@ import Foundation
 ///
 /// `requireHardware` and `userAuthentication`, in `CryptoVaultP256Configuration`.
 /// What the secret is, where the encrypted bytes go, their layout, a version,
-/// a key ID, rotation, and what to do after `keyUnavailable`.
+/// a key ID, rotation, and what to do after `keyUnavailable`. The algorithm
+/// takes no context bytes, so an encrypted secret is not bound to a record or a
+/// label. Bind it yourself, for example through the account it is saved under,
+/// or by putting the encrypted bytes inside your own authenticated envelope.
+/// Take the public key for `encrypt(_:publicKey:)` from a source you trust,
+/// never from the message it protects.
 ///
 /// One `CryptoVaultP256` holds one key, named by the service. To keep several
 /// keys, or to rotate, create one per service.
@@ -108,7 +122,7 @@ public struct CryptoVaultP256: Sendable {
         }
     }
 
-    /// Decrypts a value made by `encrypt` or by `P256Encryptor` for this key's public
+    /// Decrypts a value made by `encrypt` or by `CryptoVaultP256` for this key's public
     /// key.
     ///
     /// - Throws: `keyUnavailable` when the key is missing or lost, or the bytes
@@ -124,5 +138,23 @@ public struct CryptoVaultP256: Sendable {
     /// Every secret it encrypted is unrecoverable afterwards.
     public func deleteKey() throws {
         try vault.remove()
+    }
+
+    /// Encrypts `secret` to `publicKey`.
+    ///
+    /// - Parameters:
+    ///   - secret: The bytes to protect, for example a 32-byte AES key.
+    ///   - publicKey: A P-256 public key in SEC 1 uncompressed form (65 bytes),
+    ///     as `CryptoVaultP256Info.publicKey`. Take it from a source you trust,
+    ///     never from the message it protects.
+    /// - Throws: `CryptoVaultError.wrappingFailed` for every failure.
+    public static func encrypt(_ secret: Data, publicKey: Data) throws -> Data {
+        guard let key = ECDSAKeyEncoding.publicKey(from: Data(publicKey), encoding: .x963),
+              let secKey = try? SecKeyWrapping.makePublicKey(x963: key.x963Representation),
+              let wrapped = try? SecKeyWrapping.wrap(secret, to: secKey)
+        else {
+            throw CryptoVaultError.wrappingFailed
+        }
+        return wrapped
     }
 }

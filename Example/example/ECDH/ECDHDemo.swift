@@ -25,7 +25,7 @@ final class DemoServer {
 
     private struct Pending {
         let identifier: Data
-        let pair: X25519KeyPair
+        let pair: CryptoVaultX25519
         let expiresAt: Date
     }
 
@@ -38,7 +38,7 @@ final class DemoServer {
 
     func issueChallenge(identifier: Data, now: Date = Date()) -> Challenge {
         let value = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
-        let pair = X25519KeyPair()
+        let pair = CryptoVaultX25519()
         let expiresAt = now.addingTimeInterval(ECDHContract.challengeLifetime)
         pending[value] = Pending(identifier: identifier, pair: pair, expiresAt: expiresAt)
         log.add("server: one-time public key \(pair.publicKey.hex)")
@@ -81,14 +81,14 @@ final class DemoServer {
             return derived
         }
 
-        let plaintext = try AESGCMCipher.decrypt(
+        let plaintext = try CryptoVaultAES.decrypt(
             message.sealed,
             using: key(for: ECDHContract.senderToRecipient),
             authenticating: ECDHContract.aad(
                 identifier: identifier, challenge: challenge, direction: ECDHContract.senderToRecipient
             )
         )
-        let reply = try AESGCMCipher.encrypt(
+        let reply = try CryptoVaultAES.encrypt(
             Data("received".utf8),
             using: key(for: ECDHContract.recipientToSender),
             authenticating: ECDHContract.aad(
@@ -122,14 +122,14 @@ enum ECDHDemo {
         let plaintext = Data("P4ssw0rd".utf8)
         let message = try send(plaintext, to: challenge, identifier: identifier, log: log)
         describe(
-            message.payload, plaintext: plaintext, publicKeyByteCount: X25519KeyPair.publicKeyByteCount,
+            message.payload, plaintext: plaintext, publicKeyByteCount: CryptoVaultX25519.publicKeyByteCount,
             identifier: identifier, challenge: challenge.value, log: log
         )
 
         let answer = try server.receive(payload: message.payload, identifier: identifier, challenge: challenge.value)
         log.add("server decrypted: \(answer.plaintext.text)")
 
-        let reply = try AESGCMCipher.decrypt(
+        let reply = try CryptoVaultAES.decrypt(
             answer.reply,
             using: message.replyKey,
             authenticating: ECDHContract.aad(
@@ -150,7 +150,7 @@ enum ECDHDemo {
     ) throws -> SenderMessage {
         guard challenge.expiresAt > Date() else { throw DemoError.challengeExpired }
 
-        let pair = X25519KeyPair()
+        let pair = CryptoVaultX25519()
         log.add("client: one-time public key \(pair.publicKey.hex)")
         let agreement = try pair.agree(with: challenge.publicKey)
         func key(for purpose: String) -> SymmetricKey {
@@ -168,7 +168,7 @@ enum ECDHDemo {
             return derived
         }
 
-        let sealed = try AESGCMCipher.encrypt(
+        let sealed = try CryptoVaultAES.encrypt(
             plaintext,
             using: key(for: ECDHContract.senderToRecipient),
             authenticating: ECDHContract.aad(
@@ -207,7 +207,7 @@ enum ECDHDemo {
         let identifier = ECDHContract.demoIdentifier
         let suite = ECDHContract.Suite.p256
 
-        let client = try P256AgreementKey(configuration: P256AgreementConfiguration(
+        let client = try CryptoVaultECDH(configuration: CryptoVaultECDHConfiguration(
             service: ECDHContract.clientService, requireHardware: ECDHContract.requireHardware,
             publicKeyEncoding: ECDHContract.p256PublicKeyEncoding
         ))
@@ -219,15 +219,23 @@ enum ECDHDemo {
         var pending: Set<Data> = [challenge]
         log.add("client: challenge \(challenge.hex)")
 
-        // The server: a one-time pair, agree, derive per direction, seal.
-        let serverPair = P256KeyPair(publicKeyEncoding: ECDHContract.p256PublicKeyEncoding)
-        log.add("server: one-time public key \(serverPair.publicKey.hex)")
-        let serverAgreement = try serverPair.agree(with: info.publicKey)
-        func derive(_ agreement: P256KeyAgreement, who: String, purpose: String) -> SymmetricKey {
+        // The server: a one-time key (made, used once and deleted), agree,
+        // derive per direction, seal. The key is stored like any other, so the
+        // one-time rule is the app's: it deletes the key after this exchange.
+        let server = try CryptoVaultECDH(configuration: CryptoVaultECDHConfiguration(
+            service: ECDHContract.serverService, requireHardware: ECDHContract.requireHardware,
+            publicKeyEncoding: ECDHContract.p256PublicKeyEncoding
+        ))
+        try server.deleteKey()
+        let serverInfo = try server.generateKey()
+        defer { try? server.deleteKey() }
+        log.add("server: one-time public key \(serverInfo.publicKey.hex)")
+        let serverAgreement = try server.agree(with: info.publicKey)
+        func derive(_ agreement: CryptoVaultECDHAgreement, who: String, purpose: String) -> SymmetricKey {
             let key = agreement.deriveKey(
                 salt: ECDHContract.salt,
                 info: ECDHContract.info(
-                    senderPublicKey: serverPair.publicKey,
+                    senderPublicKey: serverInfo.publicKey,
                     recipientPublicKey: info.publicKey,
                     identifier: identifier,
                     challenge: challenge,
@@ -238,7 +246,7 @@ enum ECDHDemo {
             return key
         }
         let plaintext = Data("welcome back".utf8)
-        let sealed = try AESGCMCipher.encrypt(
+        let sealed = try CryptoVaultAES.encrypt(
             plaintext,
             using: derive(serverAgreement, who: "server", purpose: ECDHContract.senderToRecipient),
             authenticating: ECDHContract.aad(
@@ -246,7 +254,7 @@ enum ECDHDemo {
             )
         )
         let replyKey = derive(serverAgreement, who: "server", purpose: ECDHContract.recipientToSender)
-        let payload = ECDHContract.payload(senderPublicKey: serverPair.publicKey, sealed: sealed, suite: suite)
+        let payload = ECDHContract.payload(senderPublicKey: serverInfo.publicKey, sealed: sealed, suite: suite)
         describe(
             payload, plaintext: plaintext, publicKeyByteCount: ECDHContract.p256PublicKeyEncoding.byteCount,
             identifier: identifier, challenge: challenge, log: log
@@ -273,7 +281,7 @@ enum ECDHDemo {
             log.add("client: key for \"\(purpose)\" fingerprint \(fingerprint(key))")
             return key
         }
-        let opened = try AESGCMCipher.decrypt(
+        let opened = try CryptoVaultAES.decrypt(
             message.sealed,
             using: clientKey(ECDHContract.senderToRecipient),
             authenticating: ECDHContract.aad(
@@ -285,10 +293,10 @@ enum ECDHDemo {
         let replyAAD = ECDHContract.aad(
             identifier: identifier, challenge: challenge, direction: ECDHContract.recipientToSender, suite: suite
         )
-        let reply = try AESGCMCipher.encrypt(
+        let reply = try CryptoVaultAES.encrypt(
             Data("received".utf8), using: clientKey(ECDHContract.recipientToSender), authenticating: replyAAD
         )
-        let replyOpened = try AESGCMCipher.decrypt(reply, using: replyKey, authenticating: replyAAD)
+        let replyOpened = try CryptoVaultAES.decrypt(reply, using: replyKey, authenticating: replyAAD)
         log.add("server decrypted reply: \(replyOpened.text)")
         return log.text
     }

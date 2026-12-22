@@ -8,9 +8,9 @@ import Foundation
 struct ResolvedP256AgreementConfiguration: Sendable, Equatable {
     let service: String
     let requireHardware: Bool
-    let publicKeyEncoding: P256PublicKeyEncoding
+    let publicKeyEncoding: CryptoVaultECDHPublicKeyEncoding
 
-    init(_ configuration: P256AgreementConfiguration) throws {
+    init(_ configuration: CryptoVaultECDHConfiguration) throws {
         let byteCount = configuration.service.utf8.count
         guard (1...ResolvedEd25519Configuration.maximumServiceByteCount).contains(byteCount) else {
             throw CryptoVaultError.invalidConfiguration

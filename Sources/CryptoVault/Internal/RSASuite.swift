@@ -46,7 +46,7 @@ enum RSASuite {
     /// - Returns: The PKCS#1 private key, which the caller wipes, and the
     ///   validated public key.
     static func generateKeyPair(
-        policy: RSAModulusPolicy,
+        policy: CryptoVaultRSAModulusPolicy,
         using generator: Generator = securityGenerator
     ) throws -> (privateKey: Data, publicKey: RSAPublicKeyDER) {
         let sizes = policy == .allow2048Fallback
@@ -172,12 +172,12 @@ enum RSASuite {
     /// The public facts of a stored key, in the configured encoding.
     static func info(
         for record: StoredRSAKeyRecord,
-        encoding: RSAPublicKeyEncoding
-    ) throws -> RSAKeyInfo {
+        encoding: CryptoVaultRSAPublicKeyEncoding
+    ) throws -> CryptoVaultRSAKeyInfo {
         guard let publicKey = RSAKeyCodec.publicKey(from: record.publicKey, encoding: .pkcs1) else {
             throw CryptoVaultError.keyUnavailable
         }
-        return RSAKeyInfo(
+        return CryptoVaultRSAKeyInfo(
             publicKey: RSAKeyCodec.encode(publicKey, as: encoding),
             modulusBitCount: publicKey.modulusBitCount,
             protection: record.protection

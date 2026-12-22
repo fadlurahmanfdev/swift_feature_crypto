@@ -37,19 +37,19 @@ enum RSAContract {
     static let deviceKeyID: UInt32 = 2
 
     /// Every party uses this one encoding for public keys.
-    static let publicKeyEncoding = RSAPublicKeyEncoding.subjectPublicKeyInfo
+    static let publicKeyEncoding = CryptoVaultRSAPublicKeyEncoding.subjectPublicKeyInfo
 
     /// 3072 bits first. This app accepts a 2048-bit key when the device cannot
     /// make a larger one, and logs the size it got. A high-value flow could use
     /// `.require3072`.
-    static let modulus = RSAModulusPolicy.allow2048Fallback
+    static let modulus = CryptoVaultRSAModulusPolicy.allow2048Fallback
 
     /// The example runs in the Simulator, so it accepts a software wrapping key.
     static let requireHardware = false
 
     /// `.none` keeps the demo free of prompts. A real app that guards a
     /// high-value key would use `.userPresence`, which needs a Secure Enclave.
-    static let userAuthentication = UserAuthentication.none
+    static let userAuthentication = CryptoVaultUserAuthentication.none
 
     static let maximumMessageByteCount = 4_096
 
@@ -61,7 +61,7 @@ enum RSAContract {
     /// The smallest modulus this app accepts from a peer, and the protection
     /// levels it accepts. Both are the peer's claim, not proof.
     static let minimumPeerModulusBitCount = 2048
-    static let acceptedProtections: [KeyProtection] = [.hardwareWrapped, .software]
+    static let acceptedProtections: [CryptoVaultKeyProtection] = [.hardwareWrapped, .software]
 
     /// One label per flow, so a payload or a signature made for one flow never
     /// works in another.
@@ -73,8 +73,8 @@ enum RSAContract {
 
     static let demoIdentifier = Data("user-42".utf8)
 
-    static func configuration(service: String) -> RSAKeyConfiguration {
-        RSAKeyConfiguration(
+    static func configuration(service: String) -> CryptoVaultRSAConfiguration {
+        CryptoVaultRSAConfiguration(
             service: service,
             requireHardware: requireHardware,
             userAuthentication: userAuthentication,
@@ -83,12 +83,8 @@ enum RSAContract {
         )
     }
 
-    static func makeSigner(service: String) throws -> RSASigner {
-        try RSASigner(configuration: configuration(service: service), maximumMessageByteCount: maximumMessageByteCount)
-    }
-
-    static func makeUnwrappingKey(service: String) throws -> RSAUnwrappingKey {
-        try RSAUnwrappingKey(configuration: configuration(service: service))
+    static func makeKeys(service: String) throws -> CryptoVaultRSA {
+        try CryptoVaultRSA(configuration: configuration(service: service), maximumMessageByteCount: maximumMessageByteCount)
     }
 }
 
@@ -166,7 +162,7 @@ enum RSAEnvelope {
     ) -> (wrapped: Data, sealed: Data)? {
         let payload = Data(payload)
         let sealedStart = headerByteCount + wrappedByteCount
-        guard payload.count >= sealedStart + AESGCMCipher.minimumSealedByteCount,
+        guard payload.count >= sealedStart + CryptoVaultAES.minimumSealedByteCount,
               payload[0] == RSAContract.version,
               payload[1..<5].reduce(UInt32(0), { ($0 << 8) | UInt32($1) }) == expectedKeyID
         else {

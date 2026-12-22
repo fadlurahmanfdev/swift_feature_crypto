@@ -26,7 +26,7 @@ enum AESDemo {
 
         // A new service per run, so a second tap never meets the first run's key.
         let service = "\(AESContract.enclaveService).\(UUID().uuidString.prefix(8).lowercased())"
-        let store = try SecureEnclaveKeyStore(configuration: SecureEnclaveKeyStoreConfiguration(
+        let store = try CryptoVaultSecureEnclaveKeyStore(configuration: CryptoVaultSecureEnclaveKeyStoreConfiguration(
             service: service,
             requireHardware: AESContract.requireHardware,
             userAuthentication: AESContract.userAuthentication,
@@ -65,7 +65,7 @@ enum AESDemo {
 /// The steps both flows share.
 private enum AESCipherSteps {
     static func makeKey(_ log: DemoLog) -> SymmetricKey {
-        let key = AESGCMCipher.generateKey()
+        let key = CryptoVaultAES.generateKey()
         log.add("AES key (base64): \(key.withUnsafeBytes { Data($0) }.base64EncodedString()), fingerprint \(fingerprint(key))")
         return key
     }
@@ -78,7 +78,7 @@ private enum AESCipherSteps {
         log.add("plain text: \(plaintext.text)")
         log.add("aad (not in the payload, \(aad.count) bytes): \(aad.hex)")
 
-        let sealed = try AESGCMCipher.encrypt(plaintext, using: key, authenticating: aad)
+        let sealed = try CryptoVaultAES.encrypt(plaintext, using: key, authenticating: aad)
         log.add("sealed (\(sealed.count) bytes, base64): \(sealed.base64EncodedString())")
         log.addParts([
             ("nonce", sealed.prefix(12)),
@@ -86,15 +86,15 @@ private enum AESCipherSteps {
             ("tag", sealed.suffix(16)),
         ].map { ($0.0, Data($0.1)) })
 
-        log.add("decrypted: \(try AESGCMCipher.decrypt(sealed, using: key, authenticating: aad).text)")
+        log.add("decrypted: \(try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad).text)")
 
         var changed = sealed
         changed[changed.count - 1] ^= 0x01
-        expectFailure("changed byte", log) { _ = try AESGCMCipher.decrypt(changed, using: key, authenticating: aad) }
+        expectFailure("changed byte", log) { _ = try CryptoVaultAES.decrypt(changed, using: key, authenticating: aad) }
         expectFailure("wrong aad", log) {
-            _ = try AESGCMCipher.decrypt(sealed, using: key, authenticating: AESContract.aad(keyID: keyID + 1, context: context))
+            _ = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: AESContract.aad(keyID: keyID + 1, context: context))
         }
-        expectFailure("wrong key", log) { _ = try AESGCMCipher.decrypt(sealed, using: AESGCMCipher.generateKey(), authenticating: aad) }
+        expectFailure("wrong key", log) { _ = try CryptoVaultAES.decrypt(sealed, using: CryptoVaultAES.generateKey(), authenticating: aad) }
     }
 
     private static func expectFailure(_ name: String, _ log: DemoLog, _ body: () throws -> Void) {

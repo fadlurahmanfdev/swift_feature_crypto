@@ -46,7 +46,7 @@ enum Ed25519Contract {
 
     /// Which protection levels the server accepts. The level is the client's
     /// claim, not proof.
-    static let acceptedProtections: [KeyProtection] = [.hardwareWrapped, .software]
+    static let acceptedProtections: [CryptoVaultKeyProtection] = [.hardwareWrapped, .software]
 
     /// The identifier a real app takes from its server.
     static let demoIdentifier = Data("user-42".utf8)

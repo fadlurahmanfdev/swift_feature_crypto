@@ -8,7 +8,7 @@ import Foundation
 
 /// The strict verification profile for ECDSA P-256 with SHA-256 (FIPS 186-5,
 /// plus the extra checks the practice asks for), and the one place where
-/// signature and public key encodings are converted. Used by `ECDSAVerifier`,
+/// signature and public key encodings are converted. Used by `CryptoVaultECDSA`,
 /// and for the own-signature check after signing. It never throws: every
 /// failure is `false` or `nil`.
 ///
@@ -42,7 +42,7 @@ enum ECDSAVerification {
         signature: Data,
         message: Data,
         publicKey: Data,
-        format: ECDSAFormat
+        format: CryptoVaultECDSAFormat
     ) -> Bool {
         guard let raw = rawSignature(from: Data(signature), encoding: format.signature),
               isInRange(raw),
@@ -58,7 +58,7 @@ enum ECDSAVerification {
     // MARK: - Signature encoding
 
     /// The 64 raw bytes of a signature in the named encoding, or `nil`.
-    static func rawSignature(from signature: Data, encoding: ECDSASignatureEncoding) -> Data? {
+    static func rawSignature(from signature: Data, encoding: CryptoVaultECDSASignatureEncoding) -> Data? {
         switch encoding {
         case .raw:
             return signature.count == rawSignatureByteCount ? signature : nil
@@ -71,7 +71,7 @@ enum ECDSAVerification {
     }
 
     /// The signature in the named encoding, from its 64 raw bytes.
-    static func encode(raw: Data, as encoding: ECDSASignatureEncoding) -> Data? {
+    static func encode(raw: Data, as encoding: CryptoVaultECDSASignatureEncoding) -> Data? {
         guard raw.count == rawSignatureByteCount else { return nil }
         switch encoding {
         case .raw:
@@ -140,7 +140,7 @@ enum ECDSAKeyEncoding {
 
     /// Decodes and validates a public key. CryptoKit checks the curve and the
     /// point. The prefix check keeps compressed forms out of the x963 path.
-    static func publicKey(from data: Data, encoding: ECDSAPublicKeyEncoding) -> P256.Signing.PublicKey? {
+    static func publicKey(from data: Data, encoding: CryptoVaultECDSAPublicKeyEncoding) -> P256.Signing.PublicKey? {
         switch encoding {
         case .x963:
             guard data.count == x963ByteCount, data.first == 0x04 else { return nil }
@@ -151,7 +151,7 @@ enum ECDSAKeyEncoding {
     }
 
     /// The public key in the named encoding, from its SEC 1 uncompressed form.
-    static func encode(x963 data: Data, as encoding: ECDSAPublicKeyEncoding) -> Data? {
+    static func encode(x963 data: Data, as encoding: CryptoVaultECDSAPublicKeyEncoding) -> Data? {
         switch encoding {
         case .x963:
             return data

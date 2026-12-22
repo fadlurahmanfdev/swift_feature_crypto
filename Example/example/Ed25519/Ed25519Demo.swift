@@ -54,7 +54,7 @@ final class Ed25519Server {
     /// Applies the key policy, then checks the proof of possession: the key
     /// signed the server's challenge.
     func enroll(
-        publicKey: Data, protection: KeyProtection, identifier: Data, challenge: Data,
+        publicKey: Data, protection: CryptoVaultKeyProtection, identifier: Data, challenge: Data,
         timestamp: Date, proof: Data, now: Date = Date()
     ) throws {
         guard Ed25519Contract.acceptedProtections.contains(protection) else {
@@ -102,7 +102,7 @@ final class Ed25519Server {
         let message = Ed25519Contract.message(
             label: label, keyID: parsed.keyID, identifier: identifier, challenge: challenge, timestamp: timestamp
         )
-        try Ed25519Verifier.verify(parsed.signature, for: message, publicKey: publicKey)
+        try CryptoVaultEd25519.verify(parsed.signature, for: message, publicKey: publicKey)
         log.add("server: \"\(label)\" verified")
         return parsed.keyID
     }
@@ -120,7 +120,7 @@ enum Ed25519Demo {
     /// fit the same flow.
     private struct Client {
         let publicKey: Data
-        let protection: KeyProtection
+        let protection: CryptoVaultKeyProtection
         let sign: (Data) throws -> Data
     }
 
@@ -154,7 +154,7 @@ enum Ed25519Demo {
     static func secureEnclave() throws -> String {
         let log = DemoLog("Ed25519")
         try log.requireSecureEnclave()
-        let signer = try Ed25519Signer(configuration: Ed25519Configuration(
+        let signer = try CryptoVaultEd25519(configuration: CryptoVaultEd25519Configuration(
             service: Ed25519Contract.loginService,
             maximumMessageByteCount: Ed25519Contract.loginMaximumMessageByteCount
         ))
@@ -219,7 +219,7 @@ enum Ed25519Demo {
         )
         let replySignature = try serverKey.signature(for: reply)
         log.addSigned("server", label: Ed25519Contract.replyLabel, keyID: 0, identifier: identifier, challenge: challenge.value, timestamp: replyTime, signature: replySignature)
-        try Ed25519Verifier.verify(replySignature, for: reply, publicKey: serverKey.publicKey.rawRepresentation)
+        try CryptoVaultEd25519.verify(replySignature, for: reply, publicKey: serverKey.publicKey.rawRepresentation)
         log.add("client: server reply verified")
         return log.text
     }
