@@ -108,7 +108,7 @@ extension Algorithm {
             demos: [
                 Demo(
                     title: "Key pairs",
-                    description: "Create an ephemeral and a recipient key pair in memory, then make the shared secret on both sides",
+                    description: "Create an ephemeral and a recipient key pair in memory, then make the shared secret and the AES key on both sides and encrypt and decrypt a password",
                     mode: .software,
                     run: { try X25519Demo.run() }
                 ),
