@@ -178,7 +178,7 @@ What your app decides:
 - The payload around the sealed bytes, and how many messages one derived key may seal.
 - Keeping the `CryptoVaultX25519` in memory until the exchange finishes, when it has two steps. A pair cannot be stored, so a restart ends the exchange.
 
-`Example/example/ECDH/ECDHContract.swift` shows one app's contract, and `ECDHDemo.swift` runs both roles with the library.
+`Example/example/ECDH/ECDHDemo.swift` makes the client secret with `CryptoVaultECDHV2`.
 
 ### P-256 key agreement
 
@@ -209,7 +209,6 @@ What the library does:
 
 What your app decides is the same as for X25519, plus the service name, `requireHardware`, the form of the public key and how the public key is registered and rotated. Use one form for every party and put that form into `info`. The same key in two forms gives two `info` values and two different keys. A key that stays on one side gives forward secrecy only if the other side deletes its key after each exchange.
 
-`ECDHDemo.secureEnclave()` in the example runs the client with a `CryptoVaultECDH` and the server with a one-time `CryptoVaultECDH` that it deletes after the exchange.
 
 ## Protecting keys with the Secure Enclave
 

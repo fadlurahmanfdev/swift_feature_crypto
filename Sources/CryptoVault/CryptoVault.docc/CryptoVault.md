@@ -40,6 +40,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultX25519``
 - ``CryptoVaultX25519Agreement``
 - ``CryptoVaultECDH``
+- ``CryptoVaultECDHV2``
 - ``CryptoVaultECDHAgreement``
 - ``CryptoVaultECDHConfiguration``
 - ``CryptoVaultECDHPublicKeyEncoding``
