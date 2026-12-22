@@ -6,7 +6,8 @@
 //  Ed25519 key in software, logs both halves and a signature, encrypts the
 //  private key with the P-256 key and saves it in the Keychain. A real app
 //  never logs a private key.
-//  A second run throws keyAlreadyExists, because the P-256 key is saved.
+//  A second run finds the P-256 key, skips enrollment and signs with the saved
+//  keys. Saving over an existing key throws keyAlreadyExists.
 //
 
 import CryptoKit
@@ -17,7 +18,38 @@ enum Ed25519Demo {
     static func run() throws -> String {
         let log = DemoLog("Ed25519")
 
-        let p256PublicKey = try CryptoVaultECIES().generateKey(tag: Ed25519Contract.keyTag)  // throws keyAlreadyExists
+        if try CryptoVaultECIES().publicKey(tag: Ed25519Contract.keyTag) == nil {
+            try enroll(log)
+        } else {
+            log.add("already enrolled, the saved keys are reused")
+        }
+
+        let message = Ed25519Contract.signedMessage(payload: Data("transfer 10 to account 42".utf8))
+        log.add("signed message: label | version | payload (\(message.count) bytes)")
+
+        guard let stored = try CryptoVaultKeychainDataStore().load(account: Ed25519Contract.keyAccount) else {
+            throw CryptoVaultError.keyUnavailable
+        }
+        log.add("encrypted private key loaded from the Keychain (\(stored.count) bytes, base64): \(stored.base64EncodedString())")
+
+        let privateKey = try CryptoVaultECIES().decrypt(stored, tag: Ed25519Contract.keyTag)
+        log.add("private key decrypted (base64): \(privateKey.base64EncodedString())")
+
+        let signature = try CryptoVaultEd25519().sign(message, privateKey: privateKey)
+        log.add("signature (\(signature.count) bytes, base64): \(signature.base64EncodedString())")
+
+        let publicKey = try Curve25519.Signing.PrivateKey(rawRepresentation: privateKey).publicKey.rawRepresentation
+        log.add("public key from the decrypted private key (base64): \(publicKey.base64EncodedString())")
+
+        try CryptoVaultEd25519.verify(signature, for: message, publicKey: publicKey)
+        log.add("signature verified with the public key")
+        return log.text
+    }
+
+    /// Creates both keys and saves the wrapped Ed25519 key. Both saves throw
+    /// keyAlreadyExists instead of replacing a key.
+    private static func enroll(_ log: DemoLog) throws {
+        let p256PublicKey = try CryptoVaultECIES().generateKey(tag: Ed25519Contract.keyTag)
         log.add("P-256 key created, public key (base64): \(p256PublicKey.base64EncodedString())")
 
         let key = CryptoVaultEd25519().generateKeyPair()
@@ -25,25 +57,10 @@ enum Ed25519Demo {
         log.add("private key (base64): \(key.privateKey.base64EncodedString())")
         log.add("public key (base64): \(key.publicKey.base64EncodedString())")
 
-        let signature = try CryptoVaultEd25519().sign(Data("P4ssw0rd!".utf8), privateKey: key.privateKey)
-        log.add("signature of \"P4ssw0rd!\" (\(signature.count) bytes, base64): \(signature.base64EncodedString())")
-
         let encrypted = try CryptoVaultECIES().encrypt(key.privateKey, tag: Ed25519Contract.keyTag)
         log.add("private key encrypted with the P-256 key (\(encrypted.count) bytes, base64): \(encrypted.base64EncodedString())")
 
         try CryptoVaultKeychainDataStore().save(encrypted, account: Ed25519Contract.keyAccount)
         log.add("encrypted private key saved in the Keychain, account \(Ed25519Contract.keyAccount)")
-
-        let stored = try CryptoVaultKeychainDataStore().load(account: Ed25519Contract.keyAccount)
-        log.add("encrypted private key loaded from the Keychain, same as saved: \(stored == encrypted), base64: \(stored?.base64EncodedString() ?? "nil")")
-
-        let decrypted = try CryptoVaultECIES().decrypt(stored ?? Data(), tag: Ed25519Contract.keyTag)
-        log.add("decrypted private key (base64): \(decrypted.base64EncodedString()), same as created: \(decrypted == key.privateKey)")
-        let loadedKey = try Curve25519.Signing.PrivateKey(rawRepresentation: decrypted)
-        log.add("public key from the decrypted private key (base64): \(loadedKey.publicKey.rawRepresentation.base64EncodedString()), same as created: \(loadedKey.publicKey.rawRepresentation == key.publicKey)")
-
-        try CryptoVaultEd25519.verify(signature, for: Data("P4ssw0rd!".utf8), publicKey: loadedKey.publicKey.rawRepresentation)
-        log.add("signature verified with the loaded public key")
-        return log.text
     }
 }
