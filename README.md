@@ -22,7 +22,7 @@ Each layer uses only the layers below it.
 | Layer | Types | Owns |
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
+| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSAV2`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDH`, `CryptoVaultSecureEnclaveKeyStore` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
 | Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
@@ -95,41 +95,7 @@ What your app decides:
 
 Use ECDSA P-256 when the private key must live in the Secure Enclave, or when a peer requires it. The Secure Enclave holds this curve, so the key is created inside the chip and never leaves it. Prefer Ed25519 when the key can live in software.
 
-```swift
-// You choose the encodings and the twin policy. There is no default.
-let format = CryptoVaultECDSAFormat(publicKey: .subjectPublicKeyInfo, signature: .der, twin: .acceptBoth)
-
-let signer = try CryptoVaultECDSA(configuration: CryptoVaultECDSAConfiguration(
-    service: "com.example.device-key",
-    requireHardware: false,
-    maximumMessageByteCount: 4_096,
-    format: format
-))
-let info = try signer.generateKey()              // send info.publicKey and info.protection to your server
-
-let signature = try signer.sign(messageBytes)    // DER here, 64 raw bytes if you chose .raw
-
-// Any party that holds the public key checks it.
-try CryptoVaultECDSA.verify(signature, for: messageBytes, publicKey: info.publicKey, format: format)
-```
-
-What the library does:
-- It fixes the curve (P-256) and the hash (SHA-256). The message is hashed once, inside the signing call, and you never supply a nonce.
-- It creates the key inside the Secure Enclave and keeps only an opaque blob in the Keychain. Where there is no Secure Enclave, it uses a software key wrapped by a non-extractable key and reports `CryptoVaultKeyProtection.software`. A hardware key reports `CryptoVaultKeyProtection.hardware`.
-- It signs the bytes as given and checks every signature before it returns it.
-- It never overwrites a key. `deleteKey()` first, then `generateKey()`.
-- `CryptoVaultECDSA.verify` rejects a signature of the wrong length or with a non-strict DER form, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is off the curve, the point at infinity, on another curve or in the wrong encoding. It throws `CryptoVaultError.verificationFailed` for every failure.
-- It enforces your twin policy. For a valid signature `(r, s)` the pair `(r, n-s)` verifies too. Under `requireLowS` `sign` returns the lower `s` and `verify` refuses the other.
-
-What your app decides:
-- The public key encoding (`x963` or `subjectPublicKeyInfo`), the signature encoding (`raw` or `der`) and the twin policy. Every party uses the same ones.
-- Whether a software key is acceptable, and whether to ask for key attestation. The protection level is the device's claim.
-- The signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
-- The size limit, set in `CryptoVaultECDSAConfiguration.maximumMessageByteCount`. The library enforces it and throws `messageTooLarge`.
-- Where the verifying party gets the public key. Never take it from the message it protects.
-- Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
-
-`CryptoVaultECDSAV2` is the short form. The key is created in the Secure Enclave and found by a tag:
+`CryptoVaultECDSAV2` creates the key in the Secure Enclave and finds it by a tag:
 
 ```swift
 let ecdsa = CryptoVaultECDSAV2()
@@ -138,63 +104,47 @@ let signature = try ecdsa.sign(messageBytes, tag: "com.example.signing")
 try CryptoVaultECDSAV2.verify(signature, for: messageBytes, publicKey: publicKey)
 ```
 
+What the library does:
+- It fixes the curve (P-256) and the hash (SHA-256), and you never supply a nonce. It signs the bytes as given.
+- It returns a DER signature and a 65-byte public key.
+- `CryptoVaultECDSAV2.verify` rejects a non-strict DER signature, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is not a 65-byte point on the curve. It throws `CryptoVaultError.verificationFailed` for every failure. A signature and its twin both verify.
+- A device without a Secure Enclave gets `hardwareUnavailable`.
+
+What your app decides:
+- The tag, the signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
+- Where the verifying party gets the public key. Never take it from the message it protects.
+- Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
+
 `Example/example/ECDSA/ECDSADemo.swift` runs this flow with a log line for each step.
 
-## RSA key wrapping and signing
+## RSA encryption and signing
 
-Use RSA when an existing peer requires it. Prefer HPKE for encryption, and Ed25519 or ECDSA P-256 for signatures, when both sides support them. RSA does two jobs here. It wraps a 256-bit AES key with OAEP, and it signs with PSS. It never encrypts user data: wrap a fresh AES key and encrypt the data with `CryptoVaultAES`.
+Use RSA when an existing peer requires it. Prefer HPKE for encryption, and Ed25519 or ECDSA P-256 for signatures, when both sides support them.
+
+`CryptoVaultRSAOaep` encrypts with OAEP and `CryptoVaultRSAPSS` signs with PSS. Use a separate key pair for each.
 
 ```swift
-// You choose every value. There is no default.
-let configuration = CryptoVaultRSAConfiguration(
-    service: "com.example.server-key",
-    requireHardware: false,
-    userAuthentication: .none,
-    modulus: .allow2048Fallback,
-    publicKeyEncoding: .subjectPublicKeyInfo
-)
+let oaep = CryptoVaultRSAOaep()
+let encryptionKey = try oaep.generateKeyPair()
+let encrypted = try CryptoVaultRSAOaep.encrypt(secret, publicKey: encryptionKey.publicKey)
+let opened = try oaep.decrypt(encrypted, privateKey: encryptionKey.privateKey)
 
-// Key transport. The holder of the private key creates it and shares the public key.
-let rsa = try CryptoVaultRSA(configuration: configuration, maximumMessageByteCount: 4_096)
-let info = try rsa.generateUnwrappingKey()       // share info.publicKey, info.modulusBitCount, info.protection
-
-// Any party that holds the public key wraps a fresh AES key and seals the data with it.
-let aesKey = CryptoVaultAES.generateKey()
-let sealed = try CryptoVaultAES.encrypt(data, using: aesKey, authenticating: aad)
-let wrapped = try CryptoVaultRSA.wrap(aesKey, publicKey: info.publicKey, encoding: .subjectPublicKeyInfo)
-
-// The holder unwraps the key, then opens the data.
-let key = try rsa.unwrap(wrapped)
-let opened = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad)
-
-// Signatures use another key in another slot of the same class.
-let signingInfo = try rsa.generateSigningKey()
-let signature = try rsa.sign(messageBytes)
-try CryptoVaultRSA.verify(signature, for: messageBytes, publicKey: signingInfo.publicKey, encoding: .subjectPublicKeyInfo)
+let pss = CryptoVaultRSAPSS()
+let signingKey = try pss.generateKeyPair()
+let signature = try pss.sign(messageBytes, privateKey: signingKey.privateKey)
+try CryptoVaultRSAPSS.verify(signature, for: messageBytes, publicKey: signingKey.publicKey)
 ```
 
 What the library does:
-- It fixes the suite. OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt. The public exponent is 65537. You supply no label, hash or salt. `RSAVectorTests` pins these parameters against OpenSSL, because Apple does not document them.
-- It creates a 3072-bit key. Under `allow2048Fallback` it tries 2048 bits when 3072 fails, and it never goes lower. The real size is in `CryptoVaultRSAKeyInfo.modulusBitCount`.
-- The Secure Enclave cannot hold an RSA key. The library creates the key in software, encrypts the private key with a P-256 key and keeps only the wrapped bytes in the Keychain (this device only, unlocked only, never synced). The P-256 key lives in the Secure Enclave where there is one, and the key reports `CryptoVaultKeyProtection.hardwareWrapped`. Otherwise it reports `.software`. The private key is plain bytes in memory for one call.
-- It checks every public key: strict DER in the encoding you name, an odd modulus of 2048 to 4096 bits and the exponent 65537. A key that fails is refused.
-- `CryptoVaultRSA.wrap` takes a 256-bit key only and returns as many bytes as the modulus. `unwrap` requires that length and a 32-byte result.
-- A bad length, bad padding, a wrong unwrapped length and a changed byte all throw `decryptionFailed`. `CryptoVaultRSA.verify` throws `verificationFailed` for every failure, and `CryptoVaultRSA.wrap` throws `wrappingFailed`.
-- `CryptoVaultRSA` signs the bytes as given and checks each signature before it returns it. PSS is randomized, so two signatures of one message differ and both verify.
-- The signing key and the unwrapping key live in separate slots, so one RSA key never does both jobs. A key is never overwritten.
-- There is no PKCS#1 v1.5 path. A v1.5 signature does not verify.
+- It creates 3072-bit keys. Keys are PKCS#1 DER bytes.
+- OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. The plaintext is at most 318 bytes.
+- PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt.
 
 What your app decides:
-- The public key encoding, the modulus policy, `requireHardware` and whether each use asks the user.
-- Where the public key comes from. Take it from a registry or a pinned value, never from the message it protects.
-- The envelope around the wrapped key, a version and a key ID, and the `aad` for the AES step. OAEP takes no context, so bind the label, the key ID and your identifiers through `aad`.
-- The signed-message layout, the label per flow, the challenge, the freshness window, the replay rule and the size limit.
-- Which key sizes and protection levels a peer may use. The protection level is the device's claim.
-- Rotation, revocation and what to do after `keyUnavailable`.
+- How the private key is protected at rest.
+- What the bytes mean, and how large data is encrypted (encrypt it with `CryptoVaultAES` and encrypt the AES key with OAEP).
 
-`generateKey` takes up to a few seconds on a phone, so call it once, off the main thread. RSA has no forward secrecy: a later leak of the private key opens every wrapped key that was recorded.
-
-`Example/example/RSA/RSAContract.swift` shows one app's contract, and `RSADemo.swift` runs both parties with a log line for each step.
+`Example/example/RSA/RSADemo.swift` runs both with a log line for each step.
 
 ## X25519 key agreement
 
@@ -267,7 +217,7 @@ The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 
 
 | Key | Where it lives |
 |-----|----------------|
-| ECDSA P-256 signing key | Inside the Secure Enclave, as an opaque blob (`CryptoVaultECDSA`) |
+| ECDSA P-256 signing key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDSAV2`) |
 | AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultSecureEnclaveKeyStore`) |
 | Ed25519 seed | Encrypted to a Secure Enclave key (`CryptoVaultEd25519` does it) |
 | X25519 key pair | In memory, for one exchange |
