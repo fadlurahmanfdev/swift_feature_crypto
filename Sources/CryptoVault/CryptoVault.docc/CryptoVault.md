@@ -30,11 +30,10 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 
 ### RSA
 
-- ``CryptoVaultRSA``
-- ``CryptoVaultRSAConfiguration``
+- ``CryptoVaultRSAOaep``
+- ``CryptoVaultRSAPSS``
 - ``CryptoVaultRSAModulusPolicy``
 - ``CryptoVaultRSAPublicKeyEncoding``
-- ``CryptoVaultRSAKeyInfo``
 
 ### Key agreement
 

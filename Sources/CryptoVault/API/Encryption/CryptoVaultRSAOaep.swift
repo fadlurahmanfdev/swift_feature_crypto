@@ -1,13 +1,15 @@
 //
-//  CryptoVaultRSAV2.swift
+//  CryptoVaultRSAOaep.swift
 //  CryptoVault
 //
 
 import Foundation
 import Security
 
-/// RSA keys. The type holds no key: your app keeps the bytes.
-public struct CryptoVaultRSAV2: Sendable {
+/// RSA-OAEP with SHA-256, for encryption. The type holds no key: your app
+/// keeps the bytes. Use a key pair of its own, never one that signs with
+/// `CryptoVaultRSAPSS`.
+public struct CryptoVaultRSAOaep: Sendable {
     public init() {}
 
     /// Creates a 3072-bit RSA key pair in memory.
@@ -39,19 +41,6 @@ public struct CryptoVaultRSAV2: Sendable {
         return encrypted
     }
 
-    /// Signs `message` with a PKCS#1 DER private key, with RSA-PSS, SHA-256.
-    ///
-    /// - Returns: The signature, as long as the modulus.
-    /// - Throws: `signingFailed` for every failure.
-    public func sign(_ message: Data, privateKey: Data) throws -> Data {
-        guard let key = RSASuite.privateKey(pkcs1: privateKey),
-              let signature = RSASuite.sign(message, with: key)
-        else {
-            throw CryptoVaultError.signingFailed
-        }
-        return signature
-    }
-
     /// Reads the public key of a PKCS#1 DER private key.
     ///
     /// - Returns: The public key, PKCS#1 DER.
@@ -76,17 +65,5 @@ public struct CryptoVaultRSAV2: Sendable {
             throw CryptoVaultError.decryptionFailed
         }
         return plaintext
-    }
-
-    /// Verifies `signature` over `message` with a PKCS#1 DER public key. It
-    /// needs no key of its own, so any party calls it.
-    ///
-    /// - Throws: `verificationFailed` for every failure.
-    public static func verify(_ signature: Data, for message: Data, publicKey: Data) throws {
-        guard let der = RSAKeyCodec.publicKey(from: Data(publicKey), encoding: .pkcs1),
-              RSASuite.isValid(signature: Data(signature), message: Data(message), publicKey: der)
-        else {
-            throw CryptoVaultError.verificationFailed
-        }
     }
 }

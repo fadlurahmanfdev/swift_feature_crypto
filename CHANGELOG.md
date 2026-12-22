@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Removed
+- `CryptoVaultRSAV2` is split into `CryptoVaultRSAOaep` (encrypt, decrypt) and `CryptoVaultRSAPSS` (sign, verify). The key bytes and algorithms are the same.
 - `CryptoVaultECDSA` with its configuration, format and key info types, and its tests. Use `CryptoVaultECDSAV2`. Keys made by `CryptoVaultECDSA` cannot be used by `CryptoVaultECDSAV2`.
 
 ### Added
