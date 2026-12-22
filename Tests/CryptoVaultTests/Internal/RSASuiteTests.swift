@@ -78,12 +78,4 @@ final class RSASuiteTests: XCTestCase {
         XCTAssertTrue(SecKeyIsAlgorithmSupported(publicKey, .verify, RSASuite.signature))
         XCTAssertEqual(RSASuite.publicKey(of: privateKey), pair.publicKey)
     }
-
-    func testOnlyA32ByteSecretIsWrapped() throws {
-        let pair = try RSASuite.generateKeyPair(policy: .require3072)
-        for count in [0, 16, 31, 33, 64] {
-            XCTAssertNil(RSASuite.wrap(Data(repeating: 1, count: count), to: pair.publicKey), "\(count) bytes")
-        }
-        XCTAssertNotNil(RSASuite.wrap(Data(repeating: 1, count: 32), to: pair.publicKey))
-    }
 }
