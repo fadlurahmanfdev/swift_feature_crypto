@@ -1,10 +1,11 @@
+import Security
 import XCTest
 
 @testable import CryptoVault
 
 /// Runs `Vectors/rsa-v1.json` (made with OpenSSL) through the public RSA calls.
 final class CryptoVaultRSATests: XCTestCase {
-    private struct Key: Decodable { let name, privatePKCS1, publicPKCS1: String }
+    private struct Key: Decodable { let name, privatePKCS1, publicPKCS1, publicSPKI: String }
     private struct Oaep: Decodable { let name, key, secret, wrapped: String }
     private struct RejectedOaep: Decodable { let name, key, wrapped: String }
     private struct Pss: Decodable { let name, key, message, signature: String }
@@ -71,6 +72,34 @@ final class CryptoVaultRSATests: XCTestCase {
             let publicKey = Data(hex: vector.publicPKCS1)
             assert(.encryptionFailed, vector.name) { _ = try CryptoVaultRSAOaep.encrypt(message, publicKey: publicKey) }
             assert(.verificationFailed, vector.name) { try CryptoVaultRSAPSS.verify(Data(count: 256), for: message, publicKey: publicKey) }
+        }
+    }
+
+    func testASmallPrivateKeyIsRefused() throws {
+        let small = try XCTUnwrap(RSASuite.securityGenerator(1024))
+        let der = try XCTUnwrap(SecKeyCopyExternalRepresentation(small, nil) as Data?)
+        assert(.signingFailed) { _ = try pss.sign(message, privateKey: der) }
+        assert(.decryptionFailed) { _ = try oaep.decrypt(Data(count: 128), privateKey: der) }
+        assert(.keyUnavailable) { _ = try pss.publicKey(privateKey: der) }
+    }
+
+    /// The SPKI bytes come from OpenSSL.
+    func testSubjectPublicKeyInfoKeys() throws {
+        for vector in try vectors().keys {
+            let privateKey = Data(hex: vector.privatePKCS1)
+            let spki = Data(hex: vector.publicSPKI)
+            XCTAssertEqual(try pss.publicKey(privateKey: privateKey, encoding: .subjectPublicKeyInfo), spki, vector.name)
+            XCTAssertEqual(try oaep.publicKey(privateKey: privateKey, encoding: .subjectPublicKeyInfo), spki, vector.name)
+
+            let encrypted = try CryptoVaultRSAOaep.encrypt(message, publicKey: spki, encoding: .subjectPublicKeyInfo)
+            XCTAssertEqual(try oaep.decrypt(encrypted, privateKey: privateKey), message, vector.name)
+
+            let signature = try pss.sign(message, privateKey: privateKey)
+            XCTAssertNoThrow(try CryptoVaultRSAPSS.verify(signature, for: message, publicKey: spki, encoding: .subjectPublicKeyInfo), vector.name)
+
+            // The default is PKCS#1, so SPKI bytes need the option.
+            assert(.encryptionFailed, vector.name) { _ = try CryptoVaultRSAOaep.encrypt(message, publicKey: spki) }
+            assert(.verificationFailed, vector.name) { try CryptoVaultRSAPSS.verify(signature, for: message, publicKey: spki) }
         }
     }
 
