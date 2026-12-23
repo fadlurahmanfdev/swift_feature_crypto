@@ -390,6 +390,8 @@ do {
 swift test
 ```
 
+[DEVELOPMENT.md](DEVELOPMENT.md) has the full checks, including the ones that need a device.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
