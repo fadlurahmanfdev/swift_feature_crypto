@@ -42,11 +42,14 @@ public enum CryptoVaultError: Error, Equatable {
     /// silently: delete it first, which makes the next key a new enrollment.
     case keyAlreadyExists
 
-    /// The key does not exist, or it can no longer be used because its
-    /// wrapping key was lost or invalidated (reinstall, restore, device
-    /// change). The private key is unrecoverable: create a new key and
-    /// register its public key again.
+    /// No key has this tag, for example after a reinstall or a device change.
+    /// The private key is unrecoverable: create a new key and register its
+    /// public key again. RSA throws it for bytes that are not a private key.
     case keyUnavailable
+
+    /// The key or the item cannot be read while the device is locked. It is
+    /// intact: try again after the user unlocks.
+    case keyLocked
 
     /// `requireHardware` is set, and this device cannot create a Secure
     /// Enclave key (for example the Simulator).

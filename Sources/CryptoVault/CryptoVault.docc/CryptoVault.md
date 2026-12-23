@@ -21,6 +21,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultSEKeyManager``
 - ``CryptoVaultECIESConfiguration``
 - ``CryptoVaultECIESInfo``
+- ``CryptoVaultSecureEnclaveConfiguration``
 - ``CryptoVaultUserAuthentication``
 - ``CryptoVaultKeyProtection``
 - ``CryptoVaultKeychainManager``

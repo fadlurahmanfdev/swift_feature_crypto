@@ -26,7 +26,7 @@ final class SecKeyWrappingTests: XCTestCase {
         XCTAssertThrowsError(
             try SecKeyWrapping.unwrap(wrapped, with: try SecKeyWrapping.makeKey(tag: nil, hardware: false))
         ) { error in
-            XCTAssertEqual(error as? CryptoVaultError, .keyUnavailable)
+            XCTAssertEqual(error as? CryptoVaultError, .decryptionFailed)
         }
     }
 

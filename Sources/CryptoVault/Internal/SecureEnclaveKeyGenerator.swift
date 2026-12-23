@@ -20,12 +20,12 @@ enum SecureEnclaveKeyGenerator {
     /// - Returns: The public key, 65 bytes, SEC 1 uncompressed.
     /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`,
     ///   `hardwareUnavailable`.
-    static func generate(tag: String) throws -> Data {
+    static func generate(tag: String, authentication: CryptoVaultUserAuthentication) throws -> Data {
         guard try !contains(tag: tag) else { throw CryptoVaultError.keyAlreadyExists }
         guard SecKeyWrapping.isHardwareAvailable else {
             throw CryptoVaultError.hardwareUnavailable
         }
-        let key = try SecKeyWrapping.makeKey(tag: Data(tag.utf8), hardware: true)
+        let key = try SecKeyWrapping.makeKey(tag: Data(tag.utf8), hardware: true, authentication: authentication)
         return try SecKeyWrapping.info(of: key).publicKey
     }
 }
