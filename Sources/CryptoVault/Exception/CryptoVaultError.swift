@@ -19,7 +19,7 @@ public enum CryptoVaultError: Error, Equatable {
     case invalidKey
 
     /// Decryption failed. This is the only error `CryptoVaultAES.decrypt`,
-    /// `CryptoVaultHPKE.open` and the input checks of `CryptoVaultRSA.unwrap`
+    /// `CryptoVaultHPKE.open`, `CryptoVaultECIES.decrypt(_:privateKey:)` and the input checks of `CryptoVaultRSA.unwrap`
     /// throw. It does not say why: a short input, a wrong key, a wrong `aad` or
     /// `info`, bad padding, a wrong unwrapped length and a changed byte all look
     /// the same to the caller.
@@ -70,7 +70,7 @@ public enum CryptoVaultError: Error, Equatable {
     // MARK: Key wrapping
 
     /// Wrapping failed. This is the only error `CryptoVaultECIES.encrypt`,
-    /// `CryptoVaultECIES.encrypt` and `CryptoVaultRSA.wrap` throw. It does not say why:
+    /// and `CryptoVaultRSA.wrap` throw. It does not say why:
     /// a public key of the wrong length, a point that is not on the curve, an
     /// RSA key that is too small, too large or has another exponent, and a
     /// failure of the Security framework look the same.

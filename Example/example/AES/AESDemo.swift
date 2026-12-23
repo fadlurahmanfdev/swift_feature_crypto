@@ -18,7 +18,7 @@ enum AESDemo {
     static func run() throws -> String {
         let log = DemoLog("AES")
 
-        let publicKey = try CryptoVaultECIES().generateKey(tag: AESContract.keyTag)  // throws keyAlreadyExists
+        let publicKey = try CryptoVaultECIES().generateSecureEnclaveKey(tag: AESContract.keyTag)  // throws keyAlreadyExists
         log.add("P-256 key created, public key (base64): \(publicKey.base64EncodedString())")
 
         let aesKey = CryptoVaultAES.generateKey()

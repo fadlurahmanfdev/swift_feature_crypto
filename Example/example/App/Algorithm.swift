@@ -50,6 +50,25 @@ extension Algorithm {
             ]
         ),
         Algorithm(
+            title: "ECIES P-256",
+            description: "Encrypt a secret to a P-256 key",
+            icon: "lock",
+            demos: [
+                Demo(
+                    title: "Software key",
+                    description: "Create a P-256 key pair in memory, encrypt to its public key, decrypt",
+                    mode: .software,
+                    run: { try ECIESDemo.runSoftware() }
+                ),
+                Demo(
+                    title: "Secure Enclave key",
+                    description: "Create or load a P-256 key in the Secure Enclave, encrypt to it, decrypt",
+                    mode: .secureEnclave,
+                    run: { try ECIESDemo.runSecureEnclave() }
+                ),
+            ]
+        ),
+        Algorithm(
             title: "RSA",
             description: "Create a P-256 key and an RSA key",
             icon: "lock.doc",

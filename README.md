@@ -214,7 +214,7 @@ Where there is no Secure Enclave (the Simulator, some devices), the key is a non
 ```swift
 let ecies = CryptoVaultECIES()
 let store = CryptoVaultKeychainDataStore()
-_ = try ecies.generateKey(tag: "com.example.keys.wrap")   // once, throws keyAlreadyExists
+_ = try ecies.generateSecureEnclaveKey(tag: "com.example.keys.wrap")   // once, throws keyAlreadyExists
 
 // Make the key with its own scheme, encrypt it, then save the bytes.
 let aesKey = CryptoVaultAES.generateKey()
@@ -225,6 +225,10 @@ try store.save(encrypted, account: "aes.key.1")
 if let saved = try store.load(account: "aes.key.1") {
     let restored = SymmetricKey(data: try ecies.decrypt(saved, tag: "com.example.keys.wrap"))
 }
+
+let pair = ecies.generateKeyPair()  // software, not saved
+let encrypted = try CryptoVaultECIES.encrypt(secretBytes, publicKey: pair.publicKey)
+let decrypted = try ecies.decrypt(encrypted, privateKey: pair.privateKey)
 ```
 
 What the library does:

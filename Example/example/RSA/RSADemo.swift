@@ -18,7 +18,7 @@ enum RSADemo {
     static func run() throws -> String {
         let log = DemoLog("RSA")
 
-        let p256PublicKey = try CryptoVaultECIES().generateKey(tag: RSAContract.keyTag)  // throws keyAlreadyExists
+        let p256PublicKey = try CryptoVaultECIES().generateSecureEnclaveKey(tag: RSAContract.keyTag)  // throws keyAlreadyExists
         log.add("P-256 key created, public key (base64): \(p256PublicKey.base64EncodedString())")
 
         let key = try CryptoVaultRSAOaep().generateKeyPair()

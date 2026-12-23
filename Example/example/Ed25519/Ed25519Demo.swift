@@ -49,7 +49,7 @@ enum Ed25519Demo {
     /// Creates both keys and saves the wrapped Ed25519 key. Both saves throw
     /// keyAlreadyExists instead of replacing a key.
     private static func enroll(_ log: DemoLog) throws {
-        let p256PublicKey = try CryptoVaultECIES().generateKey(tag: Ed25519Contract.keyTag)
+        let p256PublicKey = try CryptoVaultECIES().generateSecureEnclaveKey(tag: Ed25519Contract.keyTag)
         log.add("P-256 key created, public key (base64): \(p256PublicKey.base64EncodedString())")
 
         let key = CryptoVaultEd25519().generateKeyPair()
