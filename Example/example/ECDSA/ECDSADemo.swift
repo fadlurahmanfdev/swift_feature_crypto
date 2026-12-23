@@ -2,37 +2,52 @@
 //  ECDSADemo.swift
 //  example
 //
-//  Creates a P-256 key in the Secure Enclave with CryptoVaultECDSA, loads it
-//  by its tag, signs an example password and verifies the signature with the
-//  public key.
-//  A second run throws keyAlreadyExists, because the key is saved.
+//  Signs an example payload with CryptoVaultECDSA and verifies it, once with a
+//  software key pair in memory and once with a key in the Secure Enclave.
+//  A second Secure Enclave run finds the key and signs with it again.
 //
 
 import CryptoVault
 import Foundation
 
 enum ECDSADemo {
-    private enum DemoError: Error {
-        case missingKey
+    private static let payload = Data("transfer 10 to account 42".utf8)
+
+    static func runSoftware() throws -> String {
+        let log = DemoLog("ECDSA")
+        let ecdsa = CryptoVaultECDSA()
+
+        let pair = ecdsa.generateKeyPair()
+        log.add("software P-256 key pair created in memory")
+        log.add("public key (base64): \(pair.publicKey.base64EncodedString())")
+
+        let signature = try ecdsa.sign(payload, privateKey: pair.privateKey)
+        try verify(signature, publicKey: pair.publicKey, log: log)
+        return log.text
     }
 
-    static func run() throws -> String {
+    static func runSecureEnclave() throws -> String {
         let log = DemoLog("ECDSA")
+        let ecdsa = CryptoVaultECDSA()
 
-        let publicKey = try CryptoVaultECDSA().generateKey(tag: ECDSAContract.keyTag)  // throws keyAlreadyExists
-        log.add("P-256 key created, public key (base64): \(publicKey.base64EncodedString())")
-
-        guard let loaded = try CryptoVaultECDSA().publicKey(tag: ECDSAContract.keyTag) else {
-            throw DemoError.missingKey
+        let publicKey: Data
+        if let saved = try ecdsa.publicKey(tag: ECDSAContract.keyTag) {
+            publicKey = saved
+            log.add("P-256 key loaded by tag \(ECDSAContract.keyTag)")
+        } else {
+            publicKey = try ecdsa.generateSecureEnclaveKey(tag: ECDSAContract.keyTag)
+            log.add("P-256 key created in the Secure Enclave with tag \(ECDSAContract.keyTag)")
         }
-        log.add("P-256 key loaded by tag \(ECDSAContract.keyTag), same public key: \(loaded == publicKey)")
+        log.add("public key (base64): \(publicKey.base64EncodedString())")
 
-        let password = Data("P4ssw0rd!".utf8)
-        let signature = try CryptoVaultECDSA().sign(password, tag: ECDSAContract.keyTag)
-        log.add("signature of \"P4ssw0rd!\" (\(signature.count) bytes, DER, base64): \(signature.base64EncodedString())")
-
-        try CryptoVaultECDSA.verify(signature, for: password, publicKey: loaded)
-        log.add("signature verified with the public key")
+        let signature = try ecdsa.sign(payload, tag: ECDSAContract.keyTag)
+        try verify(signature, publicKey: publicKey, log: log)
         return log.text
+    }
+
+    private static func verify(_ signature: Data, publicKey: Data, log: DemoLog) throws {
+        log.add("signature of \"\(payload.text)\" (\(signature.count) bytes, DER, base64): \(signature.base64EncodedString())")
+        try CryptoVaultECDSA.verify(signature, for: payload, publicKey: publicKey)
+        log.add("signature verified with the public key")
     }
 }

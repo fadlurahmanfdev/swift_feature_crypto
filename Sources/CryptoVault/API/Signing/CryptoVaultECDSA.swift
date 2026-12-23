@@ -3,24 +3,24 @@
 //  CryptoVault
 //
 
+import CryptoKit
 import Foundation
 import Security
 
-/// ECDSA P-256 with SHA-256, with keys inside the Secure Enclave. Each key is
-/// named by a tag that your app chooses and keeps, because the tag is the only
-/// way to find the key again.
+/// ECDSA P-256 with SHA-256. A key is either inside the Secure Enclave and
+/// named by a tag, or a pair of bytes in memory that your app keeps.
 ///
 /// ## What the library does (the flow)
 ///
-/// Creates the key in the Secure Enclave, where the private key stays. Signs
+/// Creates both kinds of key. An enclave private key stays in the enclave. Signs
 /// the bytes you pass, unchanged. Verifies only a strict DER signature with `r`
 /// and `s` in range and a 65-byte public key, throws one error for every
 /// failure, and accepts both a signature and its twin.
 ///
 /// ## What your app decides (the contract)
 ///
-/// The tag, the bytes to sign and where the verifying party gets the public
-/// key. Use a tag of its own, never one that `CryptoVaultECIES` uses, so one
+/// Which kind of key, the tag, how an in-memory private key is protected, the
+/// bytes to sign and where the verifying party gets the public key. Use a tag of its own, never one that `CryptoVaultECIES` uses, so one
 /// key never does both jobs.
 public struct CryptoVaultECDSA: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
@@ -34,8 +34,33 @@ public struct CryptoVaultECDSA: Sendable {
     /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`
     ///   if a key has this tag, `hardwareUnavailable` if there is no Secure
     ///   Enclave.
-    public func generateKey(tag: String) throws -> Data {
-        try CryptoVaultECIES().generateKey(tag: tag)
+    public func generateSecureEnclaveKey(tag: String) throws -> Data {
+        try SecureEnclaveKeyGenerator.generate(tag: tag)
+    }
+
+    /// Creates a P-256 key pair in software, in memory. It is not saved.
+    ///
+    /// Swift cannot zero `Data`, so keep the private key in the narrowest
+    /// scope.
+    ///
+    /// - Returns: The private key (32 bytes) and the public key (65 bytes).
+    public func generateKeyPair() -> (privateKey: Data, publicKey: Data) {
+        let key = P256.Signing.PrivateKey()
+        return (key.rawRepresentation, key.publicKey.x963Representation)
+    }
+
+    /// Signs `message` with an in-memory `privateKey`.
+    ///
+    /// - Parameter privateKey: 32 bytes, from `generateKeyPair`.
+    /// - Returns: The signature, strict DER.
+    /// - Throws: `signingFailed` for every failure.
+    public func sign(_ message: Data, privateKey: Data) throws -> Data {
+        guard let key = try? P256.Signing.PrivateKey(rawRepresentation: privateKey),
+              let signature = try? key.signature(for: message)
+        else {
+            throw CryptoVaultError.signingFailed
+        }
+        return signature.derRepresentation
     }
 
     /// Loads the key saved under `tag` and returns its public key. The private

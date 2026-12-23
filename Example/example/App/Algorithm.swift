@@ -81,10 +81,16 @@ extension Algorithm {
             icon: "signature",
             demos: [
                 Demo(
-                    title: "Sign and verify",
-                    description: "Create a P-256 key in the Secure Enclave (throws if it exists), load it by tag, sign a password, verify it",
+                    title: "Software key",
+                    description: "Create a P-256 key pair in memory, sign a payload, verify it",
+                    mode: .software,
+                    run: { try ECDSADemo.runSoftware() }
+                ),
+                Demo(
+                    title: "Secure Enclave key",
+                    description: "Create or load a P-256 key in the Secure Enclave, sign a payload, verify it",
                     mode: .secureEnclave,
-                    run: { try ECDSADemo.run() }
+                    run: { try ECDSADemo.runSecureEnclave() }
                 ),
             ]
         ),

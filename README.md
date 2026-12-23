@@ -95,27 +95,31 @@ What your app decides:
 
 Use ECDSA P-256 when the private key must live in the Secure Enclave, or when a peer requires it. The Secure Enclave holds this curve, so the key is created inside the chip and never leaves it. Prefer Ed25519 when the key can live in software.
 
-`CryptoVaultECDSA` creates the key in the Secure Enclave and finds it by a tag:
+`CryptoVaultECDSA` creates a key in the Secure Enclave, found by a tag, or a software key pair in memory:
 
 ```swift
 let ecdsa = CryptoVaultECDSA()
-let publicKey = try ecdsa.generateKey(tag: "com.example.signing")
+let publicKey = try ecdsa.generateSecureEnclaveKey(tag: "com.example.signing")
 let signature = try ecdsa.sign(messageBytes, tag: "com.example.signing")
 try CryptoVaultECDSA.verify(signature, for: messageBytes, publicKey: publicKey)
+
+let pair = ecdsa.generateKeyPair()  // software, not saved
+let softwareSignature = try ecdsa.sign(messageBytes, privateKey: pair.privateKey)
 ```
 
 What the library does:
 - It fixes the curve (P-256) and the hash (SHA-256), and you never supply a nonce. It signs the bytes as given.
 - It returns a DER signature and a 65-byte public key.
 - `CryptoVaultECDSA.verify` rejects a non-strict DER signature, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is not a 65-byte point on the curve. It throws `CryptoVaultError.verificationFailed` for every failure. A signature and its twin both verify.
-- A device without a Secure Enclave gets `hardwareUnavailable`.
+- A device without a Secure Enclave gets `hardwareUnavailable` from `generateSecureEnclaveKey`. It never falls back to software.
 
 What your app decides:
+- Which kind of key, and how a software private key is protected.
 - The tag, the signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
 - Where the verifying party gets the public key. Never take it from the message it protects.
 - Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
 
-`Example/example/ECDSA/ECDSADemo.swift` runs this flow with a log line for each step.
+`Example/example/ECDSA/ECDSADemo.swift` runs both kinds of key with a log line for each step.
 
 ## RSA encryption and signing
 
