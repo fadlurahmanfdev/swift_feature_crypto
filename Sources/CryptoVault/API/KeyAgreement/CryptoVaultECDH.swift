@@ -24,7 +24,11 @@ import Security
 public struct CryptoVaultECDH: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdhKeyExchangeStandard
 
-    public init() {}
+    private let configuration: CryptoVaultSecureEnclaveConfiguration
+
+    public init(configuration: CryptoVaultSecureEnclaveConfiguration = .init()) {
+        self.configuration = configuration
+    }
 
     /// Creates the key in the Secure Enclave and saves it in the Keychain.
     ///
@@ -32,7 +36,7 @@ public struct CryptoVaultECDH: Sendable {
     /// - Throws: `invalidConfiguration` for an empty tag, `keyAlreadyExists`,
     ///   `hardwareUnavailable`.
     public func generateSecureEnclaveKey(tag: String) throws -> Data {
-        try SecureEnclaveKeyGenerator.generate(tag: tag)
+        try SecureEnclaveKeyGenerator.generate(tag: tag, authentication: configuration.userAuthentication)
     }
 
     /// Creates a P-256 key pair in memory. It is not saved.
@@ -85,7 +89,8 @@ public struct CryptoVaultECDH: Sendable {
     /// - Parameter peerPublicKey: 65 bytes, SEC 1 uncompressed.
     /// - Returns: The shared secret, 32 bytes.
     /// - Throws: `keyUnavailable` if no key has this tag,
-    ///   `keyAgreementFailed` for every other failure.
+    ///   `keyLocked`,
+    ///   `userAuthenticationFailed`, `keyAgreementFailed` for every other failure.
     public func sharedSecret(tag: String, peerPublicKey: Data) throws -> Data {
         guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
             throw CryptoVaultError.keyUnavailable
@@ -94,14 +99,15 @@ public struct CryptoVaultECDH: Sendable {
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
         ]
+        var error: Unmanaged<CFError>?
         guard peerPublicKey.count == 65, peerPublicKey.first == 0x04,
               let peerKey = SecKeyCreateWithData(Data(peerPublicKey) as CFData, attributes as CFDictionary, nil),
               SecKeyIsAlgorithmSupported(key, .keyExchange, Self.algorithm),
               let secret = SecKeyCopyKeyExchangeResult(
-                  key, Self.algorithm, peerKey, [:] as CFDictionary, nil
+                  key, Self.algorithm, peerKey, [:] as CFDictionary, &error
               ) as Data?
         else {
-            throw CryptoVaultError.keyAgreementFailed
+            throw SecKeyWrapping.failure(error?.takeRetainedValue(), otherwise: .keyAgreementFailed)
         }
         return secret
     }

@@ -8,7 +8,8 @@ import Foundation
 /// Whether using a Secure Enclave key needs the user. The Secure Enclave
 /// enforces it when the key is used, so only a hardware key can honour it.
 ///
-/// Your app decides the level. The library has no default for it.
+/// Your app sets the level in `CryptoVaultSecureEnclaveConfiguration`. It is
+/// `.none` when you set nothing.
 public enum CryptoVaultUserAuthentication: Sendable, Equatable {
     /// Using the key asks for nothing.
     case none

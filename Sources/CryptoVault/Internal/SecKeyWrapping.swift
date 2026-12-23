@@ -87,6 +87,7 @@ enum SecKeyWrapping {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
+        if status == errSecInteractionNotAllowed { throw CryptoVaultError.keyLocked }
         guard status == errSecSuccess, let item else {
             throw CryptoVaultError.storageFailed
         }
@@ -153,23 +154,36 @@ enum SecKeyWrapping {
         return wrapped as Data
     }
 
-    /// A user who cancels or fails the prompt did not lose the key, so that
-    /// case is its own error. Any other failure means the wrapping key is gone
-    /// or can no longer be used, so the secret is unrecoverable.
+    /// `true` when the user cancelled or failed the authentication prompt. The
+    /// Security framework reports it in its own domain or as an `LAError`
+    /// (-1 failed, -2 user cancel, -3 fallback, -4 system cancel).
+    static func isAuthenticationFailure(_ error: CFError?) -> Bool {
+        guard let error else { return false }
+        let code = CFErrorGetCode(error)
+        if CFErrorGetDomain(error) as String == "com.apple.LocalAuthentication" {
+            return (-4 ... -1).contains(code)
+        }
+        return code == Int(errSecUserCanceled) || code == Int(errSecAuthFailed)
+    }
+
+    /// The error for a failed private key operation: the user did not pass the
+    /// prompt, the device is locked, or `otherwise`.
+    static func failure(_ error: CFError?, otherwise: CryptoVaultError) -> CryptoVaultError {
+        if isAuthenticationFailure(error) { return .userAuthenticationFailed }
+        if let error, CFErrorGetCode(error) == Int(errSecInteractionNotAllowed) { return .keyLocked }
+        return otherwise
+    }
+
+    /// The key exists here, so a failure does not mean it is lost.
     static func unwrap(_ wrapped: Data, with privateKey: SecKey) throws -> Data {
         guard SecKeyIsAlgorithmSupported(privateKey, .decrypt, algorithm) else {
-            throw CryptoVaultError.keyUnavailable
+            throw CryptoVaultError.decryptionFailed
         }
         var error: Unmanaged<CFError>?
         guard let seed = SecKeyCreateDecryptedData(
             privateKey, algorithm, wrapped as CFData, &error
         ) else {
-            let cfError = error?.takeRetainedValue()
-            let code = cfError.map { CFErrorGetCode($0) }
-            if code == Int(errSecUserCanceled) || code == Int(errSecAuthFailed) {
-                throw CryptoVaultError.userAuthenticationFailed
-            }
-            throw CryptoVaultError.keyUnavailable
+            throw failure(error?.takeRetainedValue(), otherwise: .decryptionFailed)
         }
         return seed as Data
     }

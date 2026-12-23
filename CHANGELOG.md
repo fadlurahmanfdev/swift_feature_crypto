@@ -1,15 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.0.1
 
 ### Removed
-- The old `CryptoVaultKeychainManager` (it took a service name and an accessibility level), `CryptoVaultSecureDataStore` and `CryptoVaultDataAccessibility`. The new `CryptoVaultKeychainManager` has no configuration: items stay on this device and are readable while it is unlocked.
+- The old `CryptoVaultKeychainManager` (it took a service name and an accessibility level), `CryptoVaultSecureDataStore` and `CryptoVaultDataAccessibility`. The new `CryptoVaultKeychainManager` takes only an optional service: items stay on this device and are readable while it is unlocked.
 - The old `CryptoVaultX25519` class and `CryptoVaultX25519Agreement`. `CryptoVaultX25519` is now a struct that keeps no key: `generateKeyPair`, `sharedSecret` and a static `deriveKey`.
 - The old `CryptoVaultECDH`, `CryptoVaultECDHAgreement`, `CryptoVaultECDHConfiguration`, `CryptoVaultECDHKeyInfo` and `CryptoVaultECDHPublicKeyEncoding`, with their internal key stores. `CryptoVaultECDH` is now the type described under Added.
 - `CryptoVaultRSAV2` is split into `CryptoVaultRSAOaep` (encrypt, decrypt) and `CryptoVaultRSAPSS` (sign, verify). The key bytes and algorithms are the same.
 - The old `CryptoVaultECDSA` with its configuration, format and key info types, and its tests. `CryptoVaultECDSA` is now the type described under Added. Keys made by the old type cannot be used by the new one.
 
 ### Added
+- `CryptoVaultKeychainManager(service:)`: items are kept per service and account, with the default service `com.fadlurahmanfdev.cryptovault`.
+- `CryptoVaultSEKeyManager.deleteSecureEnclaveKey(tag:)`.
+- `CryptoVaultError.keyLocked` for a locked device. `CryptoVaultECIES.decrypt(_:tag:)` now throws `decryptionFailed` when the key exists and the bytes do not open, and `keyUnavailable` only when no key has the tag.
+- `CryptoVaultSecureEnclaveConfiguration`: an optional setting on `CryptoVaultECIES`, `CryptoVaultECDSA` and `CryptoVaultECDH` for the user authentication level of new Secure Enclave keys (default `.none`). Signing and agreement now report a cancelled or failed prompt as `userAuthenticationFailed`.
 - `CryptoVaultECDH`: ECDH P-256 with a Secure Enclave key named by a tag (`generateSecureEnclaveKey`, `sharedSecret`) a key pair in memory (`generateKeyPair`), agreement with either kind of key (`sharedSecret`) and a static HKDF-SHA256 `deriveKey` that returns a 32-byte AES key. The ECDH example app demo now uses it and replaces the earlier ECDH demos.
 - Renamed `CryptoVaultP256V2` to `CryptoVaultECIES` and `CryptoVaultP256Info` to `CryptoVaultECIESInfo`. The behavior and the Keychain tags are the same.
 - `CryptoVaultECIES`: `generateKey(tag:)` is now `generateSecureEnclaveKey(tag:)`. Added `generateKeyPair`, `decrypt(_:privateKey:)` and the static `encrypt(_:publicKey:)` for software keys, with an example app demo for each kind of key.
