@@ -103,7 +103,7 @@ public struct CryptoVaultECIES: Sendable {
     ///
     /// - Returns: The public key, or `nil` if no key has this tag.
     public func publicKey(tag: String) throws -> Data? {
-        try SecKeyWrapping.loadKey(tag: Data(tag.utf8)).map { try SecKeyWrapping.info(of: $0).publicKey }
+        try SecKeyWrapping.loadKey(tag: Data(tag.utf8)).map { try SecKeyWrapping.publicKey(of: $0) }
     }
 
     /// Decrypts `encrypted` with the private key saved under `tag`. This runs

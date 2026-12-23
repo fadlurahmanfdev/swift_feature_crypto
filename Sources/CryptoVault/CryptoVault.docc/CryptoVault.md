@@ -36,14 +36,6 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultSecureEnclaveConfiguration``
 - ``CryptoVaultUserAuthentication``
 
-### Types for later use
-
-No public call takes or returns these types yet.
-
-- ``CryptoVaultECIESInfo``
-- ``CryptoVaultKeyProtection``
-- ``CryptoVaultRSAModulusPolicy``
-
 ### Errors
 
 - ``CryptoVaultError``

@@ -44,7 +44,7 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 | Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainManager`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks, one uniform error |
 
-Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/CryptoVaultRSA.swift`. A new scheme adds its own folder. Types shared by several schemes (`CryptoVaultKeyProtection`, `CryptoVaultUserAuthentication`) stay at the root of `Model/`, and `Internal/` stays flat.
+Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/CryptoVaultRSA.swift`. A new scheme adds its own folder. Types shared by several schemes (`CryptoVaultUserAuthentication`) stay at the root of `Model/`, and `Internal/` stays flat.
 
 ## SOLID in this package
 
@@ -56,7 +56,7 @@ Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault
 ## Hardware and software keys
 
 - The Secure Enclave holds P-256 keys only, created inside the chip and never exported. It cannot hold an AES key, an Ed25519 seed or an RSA key. Use the enclave key directly when the job is P-256 signing or agreement. For every other key, wrap it with an enclave P-256 key and store only the wrapped bytes.
-- A device without a Secure Enclave gets a non-extractable software wrapping key and the level `CryptoVaultKeyProtection.software`. The library reports the level and never hides it. `requireHardware` is the app's choice.
+- On a device without a Secure Enclave, creating an enclave key throws `hardwareUnavailable`. The library never falls back to software on its own.
 - A user authentication level needs the enclave. A software key cannot ask the user, so creation fails with `hardwareUnavailable`.
 - Keychain items stay on this device and never sync. The library offers no weaker level.
 - A cancelled user prompt is `userAuthenticationFailed`, never `keyUnavailable`. The first means ask again, the second means the key is lost.

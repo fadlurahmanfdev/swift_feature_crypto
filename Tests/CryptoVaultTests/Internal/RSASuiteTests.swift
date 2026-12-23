@@ -23,52 +23,31 @@ final class RSASuiteTests: XCTestCase {
         }
     }
 
-    func testTheFirstChoiceIs3072() throws {
+    func testItAsksFor3072BitsOnly() throws {
         let generator = FakeGenerator(available: [3072, 2048])
-        let pair = try RSASuite.generateKeyPair(policy: .allow2048Fallback, using: generator.make)
+        let pair = try RSASuite.generateKeyPair(using: generator.make)
         XCTAssertEqual(pair.publicKey.modulusBitCount, 3072)
         XCTAssertEqual(generator.asked, [3072])
     }
 
-    func testFallsBackTo2048OnlyWhenAllowed() throws {
-        let allowed = FakeGenerator(available: [2048])
-        let pair = try RSASuite.generateKeyPair(policy: .allow2048Fallback, using: allowed.make)
-        XCTAssertEqual(pair.publicKey.modulusBitCount, 2048)
-        XCTAssertEqual(allowed.asked, [3072, 2048])
-
-        let refused = FakeGenerator(available: [2048])
-        XCTAssertThrowsError(try RSASuite.generateKeyPair(policy: .require3072, using: refused.make)) { error in
+    func testThereIsNoSmallerFallback() {
+        let generator = FakeGenerator(available: [2048])
+        XCTAssertThrowsError(try RSASuite.generateKeyPair(using: generator.make)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .storageFailed)
         }
-        XCTAssertEqual(refused.asked, [3072], "never tries 2048 under require3072")
+        XCTAssertEqual(generator.asked, [3072])
     }
 
-    func testNeverGoesBelow2048() {
-        let generator = FakeGenerator(available: [])
-        XCTAssertThrowsError(try RSASuite.generateKeyPair(policy: .allow2048Fallback, using: generator.make)) { error in
-            XCTAssertEqual(error as? CryptoVaultError, .storageFailed)
-        }
-        XCTAssertEqual(generator.asked, [3072, 2048])
-    }
-
-    /// A key whose real size is not the size asked for is not used, so the
-    /// reported size is always true.
+    /// A key whose real size is not the size asked for is not used.
     func testAKeyOfAnotherSizeIsNotUsed() {
-        let generator = FakeGenerator(available: [3072, 2048], returned: [3072: 2048])
-        XCTAssertThrowsError(try RSASuite.generateKeyPair(policy: .require3072, using: generator.make)) { error in
-            XCTAssertEqual(error as? CryptoVaultError, .storageFailed)
-        }
-    }
-
-    func testAKeyBelowTheRangeIsNotUsed() {
-        let generator = FakeGenerator(available: [2048], returned: [2048: 1024])
-        XCTAssertThrowsError(try RSASuite.generateKeyPair(policy: .allow2048Fallback, using: generator.make)) { error in
+        let generator = FakeGenerator(available: [3072], returned: [3072: 2048])
+        XCTAssertThrowsError(try RSASuite.generateKeyPair(using: generator.make)) { error in
             XCTAssertEqual(error as? CryptoVaultError, .storageFailed)
         }
     }
 
     func testTheSuiteIsSupportedByTheSecurityFramework() throws {
-        let pair = try RSASuite.generateKeyPair(policy: .require3072)
+        let pair = try RSASuite.generateKeyPair()
         let privateKey = try XCTUnwrap(RSASuite.privateKey(pkcs1: pair.privateKey))
         let publicKey = try XCTUnwrap(RSASuite.publicKey(pair.publicKey))
 
