@@ -1,34 +1,25 @@
 # CryptoVault
 
-One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself.
+One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself. RSA uses the Security framework, because CryptoKit has no RSA. More methods will follow.
 
-It covers **AES-256-GCM**, **Ed25519 signing**, **ECDSA P-256 signing**, **RSA key wrapping and signing** and **X25519 and P-256 key agreement with HKDF**. RSA uses the Security framework, because CryptoKit has no RSA. It also gives building blocks to protect a key at rest with the Secure Enclave. More methods will follow.
-
-## Flow and contract
-
-The library and your app each own one half.
-
-- **The flow is the library's.** Key size, nonce, strict checks, key storage and a uniform error are the same in every app, so the library does them.
-- **The contract is your app's.** Labels, key IDs, identifiers, message layouts, payload formats, size limits, freshness windows and replay rules can differ from app to app. The library takes them as parameters and never picks them for you. It signs and seals the bytes you give it, unchanged.
-
-A value belongs to the library only when the algorithm needs it. CryptoKit's Ed25519, ECDSA and AES-GCM take no key ID, so the library has none. The encodings of an ECDSA signature and public key are your contract, so the library takes them as required parameters with no default. `Example/example/AES/AESContract.swift` shows one app's contract.
-
-The same split covers key storage. The library never makes a secret for you. You make the key with its own scheme, for example `CryptoVaultAES.generateKey()`, and encrypt the bytes with `CryptoVaultECIES`, which uses a Secure Enclave key, and save them with `CryptoVaultKeychainManager`. Key generation, account names, rotation and retries are your app's flow. `Example/example/AES/AESDemo.swift` shows one.
-
-### Layers
-
-Each layer uses only the layers below it.
-
-| Layer | Types | Owns |
-|-------|-------|------|
-| App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
-| Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDH` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainManager`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
-| Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
+| Job | Type |
+|-----|------|
+| AES-256-GCM encryption | [`CryptoVaultAES`](#aes-256-gcm) |
+| HPKE encryption to a public key | [`CryptoVaultHPKE`](#hpke) |
+| RSA-OAEP encryption | [`CryptoVaultRSAOaep`](#rsa-oaep-encryption) |
+| Ed25519 signatures | [`CryptoVaultEd25519`](#ed25519-signatures) |
+| ECDSA P-256 signatures | [`CryptoVaultECDSA`](#ecdsa-p-256-signatures) |
+| RSA-PSS signatures | [`CryptoVaultRSAPSS`](#rsa-pss-signatures) |
+| X25519 key agreement | [`CryptoVaultX25519`](#x25519-key-agreement) |
+| P-256 key agreement | [`CryptoVaultECDH`](#p-256-key-agreement) |
+| Encrypting a secret to a P-256 key | [`CryptoVaultECIES`](#cryptovaultecies) |
+| Keeping bytes in the Keychain | [`CryptoVaultKeychainManager`](#cryptovaultkeychainmanager) |
+| Checking for the Secure Enclave and a key | [`CryptoVaultSEKeyManager`](#cryptovaultsekeymanager) |
+| Errors | [`CryptoVaultError`](#errors) |
 
 ## Install
 
-Swift Package Manager, iOS 16+ / macOS 13+:
+Swift Package Manager, iOS 16+ and macOS 13+. HPKE needs iOS 17 or macOS 14.
 
 ```swift
 .package(url: "<repository URL>", from: "1.0.0")
@@ -36,228 +27,320 @@ Swift Package Manager, iOS 16+ / macOS 13+:
 
 Then add the `CryptoVault` product to your target.
 
+## Flow and contract
+
+The library and your app each own one half.
+
+- The flow is the library's. Key size, nonce, strict checks and a uniform error are the same in every app, so the library does them.
+- The contract is your app's. Labels, key IDs, message layouts, size limits, freshness windows and replay rules can differ from app to app. The library takes them as parameters and never picks them for you. It signs and encrypts the bytes you give it, unchanged.
+
+The library never makes a secret, encrypts it and saves it in one call. You make the key with its own scheme, encrypt the bytes with [`CryptoVaultECIES`](#cryptovaultecies) and save them with [`CryptoVaultKeychainManager`](#cryptovaultkeychainmanager). Account names, rotation and retries are your app's flow.
+
+Each layer uses only the layers below it.
+
+| Layer | Types | Owns |
+|-------|-------|------|
+| App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
+| Schemes | `CryptoVaultAES`, `CryptoVaultHPKE`, `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultX25519`, `CryptoVaultECDH` | The algorithm, strict checks and a uniform error |
+| Key custody | `CryptoVaultECIES`, `CryptoVaultKeychainManager`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
+
+In the examples below, names such as `message`, `aad`, `salt`, `info` and `peerPublicKey` are bytes (`Data`) that your app supplies.
+
 ## AES-256-GCM
 
 ```swift
+import CryptoKit
 import CryptoVault
 
-let key = CryptoVaultAES.generateKey()           // 256-bit, store it in the Keychain
+let key = CryptoVaultAES.generateKey()   // 256-bit SymmetricKey
 
 // `aad` is authenticated but not encrypted. You decide what goes in it.
 let aad = Data("user-42".utf8)
 
 let sealed = try CryptoVaultAES.encrypt(Data("secret".utf8), using: key, authenticating: aad)
-let plain  = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad)
+let plain = try CryptoVaultAES.decrypt(sealed, using: key, authenticating: aad)
+
+// No valid sealed value is shorter than this (28 bytes).
+let longEnough = sealed.count >= CryptoVaultAES.minimumSealedByteCount
 ```
 
-What the library does:
-- It makes a new random nonce for every message. You never supply one.
-- It returns `nonce (12) | ciphertext (n) | tag (16)`, the bytes CryptoKit calls `combined`.
-- `encrypt` throws `CryptoVaultError.invalidKey` if the key is not 256 bits.
-- `decrypt` throws `CryptoVaultError.decryptionFailed` for every failure and never says why.
+`aad` defaults to empty on both calls. The library makes a new random nonce for every message and returns `nonce (12) | ciphertext (n) | tag (16)`, the bytes CryptoKit calls `combined`. `encrypt` throws `invalidKey` if the key is not 256 bits. `decrypt` throws `decryptionFailed` for every failure.
 
-What your app decides:
-- The payload around the sealed bytes: a version byte, a key ID, a label.
-- The `aad` bytes, built the same way on both sides.
-- The replay rule, the message limit per key, and when to rotate.
+Your app decides the payload around the sealed bytes (a version byte, a key ID), the `aad` bytes, the replay rule and when to rotate the key. [`AESContract.swift`](Example/example/AES/AESContract.swift) shows one app's choices.
 
-## Ed25519 signing
+## HPKE
+
+Use HPKE to encrypt to a public key without sharing a secret first. The suite is X25519, HKDF-SHA256 and AES-256-GCM. It needs iOS 17 or macOS 14.
 
 ```swift
-// The service names the key. One service holds one key.
-let signer = try CryptoVaultEd25519(configuration: CryptoVaultEd25519Configuration(
-    service: "com.example.login-key",
-    maximumMessageByteCount: 4_096
-))
-let info = try signer.generateKey()              // send info.publicKey to your server
+let hpke = CryptoVaultHPKE()
+let pair = hpke.generateKeyPair()   // 32 bytes each, in memory only
 
-let signature = try signer.sign(messageBytes)    // 64 bytes
+// Any party that holds the public key can seal.
+let sealed = try CryptoVaultHPKE.seal(message, to: pair.publicKey, info: info, aad: aad)
 
-// Any party that holds the public key checks it.
-try CryptoVaultEd25519.verify(signature, for: messageBytes, publicKey: info.publicKey)
+// Only the holder of the private key can open.
+let opened = try hpke.open(sealed, privateKey: pair.privateKey, info: info, aad: aad)
 ```
 
-What the library does:
-- It generates the seed from a secure random source and derives the public key from it.
-- It wraps the seed with a Secure Enclave key (a software key where there is none) and never stores it in the clear.
-- It signs the bytes as given and checks every signature with the strict verification profile before it returns it.
-- It never overwrites a key. `deleteKey()` first, then `generateKey()`.
-- `CryptoVaultEd25519.verify` applies the same strict profile for any party. It checks the lengths, the scalar range, small-order and non-canonical points, and throws `CryptoVaultError.verificationFailed` for every failure.
+The sealed form is `enc (32) | ciphertext (n) | tag (16)`. `info` and `aad` must be the same bytes on both sides. `seal` throws `encryptionFailed` and `open` throws `decryptionFailed`, with no detail. HPKE here does not say who sealed the message, so sign it if that matters.
 
-What your app decides:
-- The signed-message layout and the label per flow. Build `messageBytes` the way your contract says.
-- The key ID, if you use one, and how wide it is. The library has no key ID. To keep several keys, or to rotate, create one per `service`.
-- The size limit, set in `CryptoVaultEd25519Configuration.maximumMessageByteCount` (1 MiB by default). The library enforces it and throws `messageTooLarge`.
-- The payload that carries the signature, the challenge, the freshness window and the replay rule.
-- Where the verifying party gets the public key. Never take it from the message it protects.
+## RSA-OAEP encryption
 
-## ECDSA P-256 signing
-
-Use ECDSA P-256 when the private key must live in the Secure Enclave, or when a peer requires it. The Secure Enclave holds this curve, so the key is created inside the chip and never leaves it. Prefer Ed25519 when the key can live in software.
-
-`CryptoVaultECDSA` creates a key in the Secure Enclave, found by a tag, or a software key pair in memory:
-
-```swift
-let ecdsa = CryptoVaultECDSA()
-let publicKey = try ecdsa.generateSecureEnclaveKey(tag: "com.example.signing")
-let signature = try ecdsa.sign(messageBytes, tag: "com.example.signing")
-try CryptoVaultECDSA.verify(signature, for: messageBytes, publicKey: publicKey)
-
-let pair = ecdsa.generateKeyPair()  // software, not saved
-let softwareSignature = try ecdsa.sign(messageBytes, privateKey: pair.privateKey)
-```
-
-What the library does:
-- It fixes the curve (P-256) and the hash (SHA-256), and you never supply a nonce. It signs the bytes as given.
-- It returns a DER signature and a 65-byte public key.
-- `CryptoVaultECDSA.verify` rejects a non-strict DER signature, a signature where `r` or `s` is outside `[1, n-1]`, and a public key that is not a 65-byte point on the curve. It throws `CryptoVaultError.verificationFailed` for every failure. A signature and its twin both verify.
-- A device without a Secure Enclave gets `hardwareUnavailable` from `generateSecureEnclaveKey`. It never falls back to software.
-
-What your app decides:
-- Which kind of key, and how a software private key is protected.
-- The tag, the signed-message layout and the label per flow, the key ID, the payload, the challenge, the freshness window and the replay rule.
-- Where the verifying party gets the public key. Never take it from the message it protects.
-- Never use signature bytes as a message ID. Two signatures of one message differ, and each signature has a twin.
-
-`Example/example/ECDSA/ECDSADemo.swift` runs both kinds of key with a log line for each step.
-
-## RSA encryption and signing
-
-Use RSA when an existing peer requires it. Prefer HPKE for encryption, and Ed25519 or ECDSA P-256 for signatures, when both sides support them.
-
-`CryptoVaultRSAOaep` encrypts with OAEP and `CryptoVaultRSAPSS` signs with PSS. Use a separate key pair for each.
+Use RSA when an existing peer requires it. Prefer HPKE when both sides support it.
 
 ```swift
 let oaep = CryptoVaultRSAOaep()
-let encryptionKey = try oaep.generateKeyPair()
-let encrypted = try CryptoVaultRSAOaep.encrypt(secret, publicKey: encryptionKey.publicKey)
-let opened = try oaep.decrypt(encrypted, privateKey: encryptionKey.privateKey)
+let pair = try oaep.generateKeyPair()   // 3072-bit, PKCS#1 DER
 
-let pss = CryptoVaultRSAPSS()
-let signingKey = try pss.generateKeyPair()
-let signature = try pss.sign(messageBytes, privateKey: signingKey.privateKey)
-try CryptoVaultRSAPSS.verify(signature, for: messageBytes, publicKey: signingKey.publicKey)
+// Any party that holds the public key can encrypt, up to 318 bytes.
+let encrypted = try CryptoVaultRSAOaep.encrypt(message, publicKey: pair.publicKey)
+let decrypted = try oaep.decrypt(encrypted, privateKey: pair.privateKey)
+
+// Get the public key again from a stored private key.
+let publicKey = try oaep.publicKey(privateKey: pair.privateKey)
 ```
 
-What the library does:
-- It creates 3072-bit keys. Keys are PKCS#1 DER bytes.
-- OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. The plaintext is at most 318 bytes.
-- PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt.
+OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. To encrypt more than 318 bytes, encrypt the data with `CryptoVaultAES` and encrypt the AES key with OAEP. `encrypt` throws `encryptionFailed`, `decrypt` throws `decryptionFailed` and `publicKey(privateKey:)` throws `keyUnavailable`.
 
-What your app decides:
-- How the private key is protected at rest.
-- What the bytes mean, and how large data is encrypted (encrypt it with `CryptoVaultAES` and encrypt the AES key with OAEP).
+## Ed25519 signatures
 
-`Example/example/RSA/RSADemo.swift` runs both with a log line for each step.
+```swift
+let ed25519 = CryptoVaultEd25519()
+let pair = ed25519.generateKeyPair()   // raw 32-byte seed and public key
+
+let signature = try ed25519.sign(message, privateKey: pair.privateKey)   // 64 bytes
+
+// Any party that holds the public key can verify.
+try CryptoVaultEd25519.verify(signature, for: message, publicKey: pair.publicKey)
+```
+
+The type holds no key, so your app keeps the private key. Encrypt it before you save it, as in [Protecting keys](#protecting-keys). `sign` throws `signingFailed` if the private key is not 32 bytes. `verify` checks the lengths, the scalar range and small-order or non-canonical points, and throws `verificationFailed` for every failure.
+
+Your app decides the bytes to sign, the label of each flow, the size limit, the freshness window and the replay rule. It also decides where the verifying party gets the public key. Never take it from the message it protects.
+
+## ECDSA P-256 signatures
+
+Use ECDSA P-256 when the private key must live in the Secure Enclave, or when a peer requires it. Prefer Ed25519 when the key can live in software.
+
+With a key inside the Secure Enclave, found by a tag:
+
+```swift
+let ecdsa = CryptoVaultECDSA()
+let tag = "com.example.signing"
+
+// Returns the saved public key, or nil if this tag has no key yet.
+let publicKey: Data
+if let saved = try ecdsa.publicKey(tag: tag) {
+    publicKey = saved
+} else {
+    publicKey = try ecdsa.generateSecureEnclaveKey(tag: tag)
+}
+
+let signature = try ecdsa.sign(message, tag: tag)
+try CryptoVaultECDSA.verify(signature, for: message, publicKey: publicKey)
+```
+
+With a software key pair in memory:
+
+```swift
+let ecdsa = CryptoVaultECDSA()
+let pair = ecdsa.generateKeyPair()   // private key 32 bytes, public key 65 bytes
+
+let signature = try ecdsa.sign(message, privateKey: pair.privateKey)
+try CryptoVaultECDSA.verify(signature, for: message, publicKey: pair.publicKey)
+```
+
+The hash is SHA-256, the signature is strict DER and the public key is 65 bytes. `verify` throws `verificationFailed` for every failure. A signature and its twin both verify, so never use signature bytes as a message ID. `generateSecureEnclaveKey` throws `hardwareUnavailable` on a device without a Secure Enclave and does not fall back to software.
+
+[`ECDSAContract.swift`](Example/example/ECDSA/ECDSAContract.swift) puts a label, a message ID and a timestamp into the signed bytes.
+
+## RSA-PSS signatures
+
+Use a separate key pair from the one you use for OAEP.
+
+```swift
+let pss = CryptoVaultRSAPSS()
+let pair = try pss.generateKeyPair()   // 3072-bit, PKCS#1 DER
+
+let signature = try pss.sign(message, privateKey: pair.privateKey)
+try CryptoVaultRSAPSS.verify(signature, for: message, publicKey: pair.publicKey)
+
+// Get the public key again from a stored private key.
+let publicKey = try pss.publicKey(privateKey: pair.privateKey)
+```
+
+PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt. `sign` throws `signingFailed`, `verify` throws `verificationFailed` and `publicKey(privateKey:)` throws `keyUnavailable`.
 
 ## X25519 key agreement
 
-`CryptoVaultX25519` creates X25519 key pairs in memory and agrees between a private key and a peer public key. The library does not know who plays which role. `deriveKey` turns the shared secret into a 32-byte AES key with HKDF-SHA256 and passes `salt` and `info` unchanged. The shared secret is not a key, so always derive one.
+Each party creates a key pair and sends the public key to the other. Both then get the same shared secret. The shared secret is not a key, so always derive one with `deriveKey` (HKDF-SHA256, 32 bytes).
 
 ```swift
 let x25519 = CryptoVaultX25519()
-let pair = x25519.generateKeyPair()                 // give pair.publicKey to the other party
+let mine = x25519.generateKeyPair()     // raw 32-byte keys
+let theirs = x25519.generateKeyPair()   // made by the other party
 
-let secret = try x25519.sharedSecret(privateKey: pair.privateKey, peerPublicKey: peerPublicKey)
+let secret = try x25519.sharedSecret(privateKey: mine.privateKey, peerPublicKey: theirs.publicKey)
 let key = CryptoVaultX25519.deriveKey(sharedSecret: secret, salt: salt, info: info)
 
 let sealed = try CryptoVaultAES.encrypt(message, using: key, authenticating: aad)
 ```
 
-What the library does:
-- It creates the key pair from a secure random source. Keys are raw 32-byte values.
-- It rejects a key that CryptoKit cannot decode and a shared secret that is all zero.
-- It throws `CryptoVaultError.keyAgreementFailed` for every failure and never says why.
+`sharedSecret` throws `keyAgreementFailed` for every failure, including an all-zero secret.
 
-What your app decides:
-- Who plays which role, and what the roles are called.
-- How each public key reaches the other party, and how each side proves who it is. Key agreement authenticates nobody.
-- The salt, the label of each flow and the `info` layout. Both parties build the same bytes from their own state.
-- One purpose, and so one `info`, for every key. Never use one key for two jobs.
-- How long a pair stays in memory. Swift cannot zero `Data`, so keep the private key in the narrowest scope. A key that is dropped after each exchange gives forward secrecy.
+Key agreement does not prove who the other party is, so your app decides how each public key arrives and how each side is authenticated. It also decides the salt, the `info` layout and how long a pair lives. Use one `info` per purpose. Dropping a key after each exchange gives forward secrecy.
 
-`Example/example/X25519/X25519Demo.swift` agrees on both sides, derives the AES key and encrypts a password.
+## P-256 key agreement
 
-### P-256 key agreement
-
-`CryptoVaultECDH` agrees with a P-256 key that lives inside the Secure Enclave, found by a tag, or with a key pair in memory. `deriveKey` turns the shared secret into a 32-byte AES key with HKDF-SHA256, and passes `salt` and `info` unchanged. The salt, the `info` and how each public key reaches the other party are the app's contract. The shared secret is not a key, so always derive one.
+`CryptoVaultECDH` works like X25519 and can also keep its private key inside the Secure Enclave, found by a tag.
 
 ```swift
 let ecdh = CryptoVaultECDH()
-let clientPublicKey = try ecdh.generateSecureEnclaveKey(tag: tag)   // give it to the other party
-let server = ecdh.generateKeyPair()                                 // an in-memory key pair
+let tag = "com.example.agreement"
 
-let clientSecret = try ecdh.sharedSecret(tag: tag, peerPublicKey: server.publicKey)
-let serverSecret = try ecdh.sharedSecret(privateKey: server.privateKey, peerPublicKey: clientPublicKey)
-let key = CryptoVaultECDH.deriveKey(sharedSecret: clientSecret, salt: salt, info: info)
+// Once. A second call throws keyAlreadyExists, so keep the returned public key.
+let enclavePublicKey = try ecdh.generateSecureEnclaveKey(tag: tag)
+let peer = ecdh.generateKeyPair()   // in memory, 32 and 65 bytes
+
+let secret = try ecdh.sharedSecret(tag: tag, peerPublicKey: peer.publicKey)
+let peerSecret = try ecdh.sharedSecret(privateKey: peer.privateKey, peerPublicKey: enclavePublicKey)
+
+let key = CryptoVaultECDH.deriveKey(sharedSecret: secret, salt: salt, info: info)
 ```
 
-A peer public key that is not a 65-byte SEC 1 uncompressed point on the curve throws `CryptoVaultError.keyAgreementFailed`, the same error for every failure. A missing Secure Enclave key throws `keyUnavailable`. A key that stays on one side gives forward secrecy only if the other side drops its key after each exchange.
+`secret` and `peerSecret` are equal. A peer public key that is not a 65-byte uncompressed point on the curve throws `keyAgreementFailed`. A tag with no key throws `keyUnavailable`. Use a tag of its own, never one that signs or encrypts.
 
+## Protecting keys
 
-## Protecting keys with the Secure Enclave
+The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 seed or an RSA key. To keep such a key safe at rest, encrypt it to a P-256 key in the Secure Enclave and save only the encrypted bytes.
 
-The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 seed or an RSA key. To keep such a key safe at rest, the Secure Enclave holds a P-256 key and your key is encrypted to it. Only the encrypted bytes are stored.
+| Key | Where it can live |
+|-----|-------------------|
+| ECDSA P-256 signing key | Inside the Secure Enclave (`CryptoVaultECDSA`) |
+| P-256 agreement key | Inside the Secure Enclave (`CryptoVaultECDH`) |
+| AES key, Ed25519 seed, RSA private key, any other secret | Encrypted with `CryptoVaultECIES`, saved with `CryptoVaultKeychainManager` |
 
-| Key | Where it lives |
-|-----|----------------|
-| ECDSA P-256 signing key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDSA`) |
-| AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultECIES` and `CryptoVaultKeychainManager`) |
-| Ed25519 seed | Encrypted to a Secure Enclave key (`CryptoVaultEd25519` does it) |
-| X25519 key pair | In memory, for one exchange |
-| P-256 agreement key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDH`) |
+### CryptoVaultECIES
 
-Where there is no Secure Enclave (the Simulator, some devices), the key is a non-extractable software key and the library reports `CryptoVaultKeyProtection.software`.
-
-`CryptoVaultECIES` holds a P-256 key inside the Secure Enclave, named by a tag. It encrypts bytes to that key and decrypts them inside the chip. `CryptoVaultKeychainManager` saves and loads the encrypted bytes under an account. Both take plain `Data`, so they hold a key of any algorithm: an AES key, an Ed25519 seed, an RSA private key. Your app joins the two.
+With a key inside the Secure Enclave:
 
 ```swift
 let ecies = CryptoVaultECIES()
 let store = CryptoVaultKeychainManager()
-_ = try ecies.generateSecureEnclaveKey(tag: "com.example.keys.wrap")   // once, throws keyAlreadyExists
+let tag = "com.example.keys.wrap"
 
-// Make the key with its own scheme, encrypt it, then save the bytes.
-let aesKey = CryptoVaultAES.generateKey()
-let encrypted = try ecies.encrypt(aesKey.withUnsafeBytes { Data($0) }, tag: "com.example.keys.wrap")
-try store.save(encrypted, account: "aes.key.1")
-
-// Later: decrypt runs inside the Secure Enclave. nil means nothing is saved.
-if let saved = try store.load(account: "aes.key.1") {
-    let restored = SymmetricKey(data: try ecies.decrypt(saved, tag: "com.example.keys.wrap"))
+if try ecies.publicKey(tag: tag) == nil {
+    _ = try ecies.generateSecureEnclaveKey(tag: tag)
 }
 
-let pair = ecies.generateKeyPair()  // software, not saved
-let encrypted = try CryptoVaultECIES.encrypt(secretBytes, publicKey: pair.publicKey)
+// Make the secret with its own scheme, encrypt it, then save the bytes.
+let aesKey = CryptoVaultAES.generateKey()
+let encrypted = try ecies.encrypt(aesKey.withUnsafeBytes { Data($0) }, tag: tag)
+try store.save(encrypted, account: "aes.key.1")
+
+// Later. Decryption runs inside the Secure Enclave.
+if let saved = try store.load(account: "aes.key.1") {
+    let restored = SymmetricKey(data: try ecies.decrypt(saved, tag: tag))
+}
+```
+
+With a software key pair, or with another party's public key:
+
+```swift
+let ecies = CryptoVaultECIES()
+let pair = ecies.generateKeyPair()   // private key 32 bytes, public key 65 bytes
+
+// Any party that holds the public key can encrypt.
+let encrypted = try CryptoVaultECIES.encrypt(message, publicKey: pair.publicKey)
 let decrypted = try ecies.decrypt(encrypted, privateKey: pair.privateKey)
 ```
 
-What the library does:
-- `generateKey` creates the key inside the Secure Enclave and saves it in the Keychain. It throws `keyAlreadyExists` if the tag is taken and `hardwareUnavailable` where there is no Secure Enclave.
-- It never generates your secret and never stores it in the clear.
-- The algorithm is fixed: ECIES on P-256 with a fresh key per call, X9.63 key derivation with SHA-256 and AES-GCM. You supply no nonce. The encrypted form is `public key (65) | ciphertext (n) | tag (16)`, so a 32-byte AES key becomes 113 bytes.
-- `encrypt` needs no Secure Enclave access and no user.
-- `decrypt` throws `keyUnavailable` when the key is lost or the bytes were changed, and `userAuthenticationFailed` when the user cancelled the prompt. The key is intact in the second case.
-- The store never overwrites: a second `save` to an account throws `keyAlreadyExists`. Items stay on this device, are readable while it is unlocked and never sync.
+The algorithm is ECIES on P-256 with X9.63 SHA-256 and AES-GCM. The encrypted form is `public key (65) | ciphertext (n) | tag (16)`, so a 32-byte AES key becomes 113 bytes.
 
-What your app decides:
-- The tag, the account names, what the bytes mean, and a version or key ID around them.
-- Rotation, and what to do after `keyUnavailable`: the key is unrecoverable, so create a new key and fetch the data again from its source.
-- How an item is tied to a record. The algorithm takes no context bytes, so put the account inside the secret, or inside your own authenticated envelope.
+`encrypt(_:tag:)` needs no user and no Secure Enclave access, and throws `keyUnavailable` for a tag with no key. `decrypt(_:tag:)` throws `keyUnavailable` when the key is lost or the bytes were changed, and `userAuthenticationFailed` when a user prompt was cancelled. The static `encrypt` throws `wrappingFailed` and `decrypt(_:privateKey:)` throws `decryptionFailed`.
 
-`Example/example/AES/AESDemo.swift` runs this flow with a log line for each step.
+[`AESDemo.swift`](Example/example/AES/AESDemo.swift) runs the Secure Enclave flow with a log line for each step.
 
-## Limits (your job, not the library's)
+### CryptoVaultKeychainManager
 
-- **Count messages.** Rotate an AES key before about 2^32 messages under one key. Do the same for a derived key, with the limit your contract sets.
-- **One key per purpose.**
-- **Store keys safely.** Use the Keychain or encrypt to a Secure Enclave key. Never hard-code or log a key.
-- **No replay protection, ordering or sender identity.** Put a message ID or sequence number in `aad` or in the signed bytes.
-- **No large data.** Do not encrypt a large file as one message, and sign a digest of large data.
-- **No memory wiping.** Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the narrowest scope.
-- **Key loss.** A reinstall, a restore or a lost Secure Enclave key makes an Ed25519, ECDSA or RSA key unrecoverable. `sign` or `unwrap` then throws `keyUnavailable`. Create a new key and register its public key again. The same holds for the Secure Enclave key of `CryptoVaultECIES`: every secret encrypted to it is gone, so never keep data whose only copy is encrypted under such a secret.
-- **A secret is plain after loading.** The Secure Enclave protects it at rest, not while it is in memory.
-- **Encrypted bytes carry no context.** Apple's ECIES takes no associated data, so the library cannot bind a saved key to a record or a label. Your app does it.
-- **Encrypted bytes open on Apple platforms only.** A server cannot decrypt them.
+It stores plain bytes, one item per account, so encrypt a secret before you save it.
+
+```swift
+let store = CryptoVaultKeychainManager()
+
+try store.save(encrypted, account: "aes.key.1")    // never overwrites
+let saved = try store.load(account: "aes.key.1")   // nil if the account is empty
+try store.delete(account: "aes.key.1")             // no error if already empty
+```
+
+Items stay on this device, are readable while it is unlocked and never sync. A second `save` to an account throws `keyAlreadyExists`, so `delete` first to replace an item. An empty account name throws `invalidConfiguration` and any other Keychain failure throws `storageFailed`.
+
+### CryptoVaultSEKeyManager
+
+```swift
+let manager = CryptoVaultSEKeyManager()
+
+guard manager.isSecureEnclaveAvailable() else {
+    // The Simulator and some devices. Your app decides what to do here.
+    throw CryptoVaultError.hardwareUnavailable
+}
+
+// ECIES, ECDSA and ECDH share one set of tags.
+let exists = try manager.containsKey(tag: "com.example.signing")
+```
+
+Neither call reads a private key, so neither asks for the user. `containsKey` throws `invalidConfiguration` for an empty tag.
+
+## Errors
+
+Every failure the library reports is a `CryptoVaultError`. Failures caused by untrusted input carry no detail, so a caller cannot learn which check failed.
+
+```swift
+let ecies = CryptoVaultECIES()
+
+do {
+    let secret = try ecies.decrypt(encrypted, tag: "com.example.keys.wrap")
+    print("opened \(secret.count) bytes")
+} catch CryptoVaultError.userAuthenticationFailed {
+    // The key is intact. Ask the user again.
+} catch CryptoVaultError.keyUnavailable {
+    // The secret cannot be recovered. Fetch or create it again.
+}
+```
+
+| Case | Thrown by |
+|------|-----------|
+| `invalidKey` | `CryptoVaultAES.encrypt`, key is not 256 bits |
+| `decryptionFailed` | `CryptoVaultAES.decrypt`, `CryptoVaultHPKE.open`, `CryptoVaultRSAOaep.decrypt`, `CryptoVaultECIES.decrypt(_:privateKey:)` |
+| `encryptionFailed` | `CryptoVaultHPKE.seal`, `CryptoVaultRSAOaep.encrypt` |
+| `wrappingFailed` | `CryptoVaultECIES.encrypt(_:publicKey:)` |
+| `signingFailed` | `sign` on Ed25519, ECDSA and RSA-PSS |
+| `verificationFailed` | `verify` on Ed25519, ECDSA and RSA-PSS |
+| `keyAgreementFailed` | `sharedSecret` on X25519 and ECDH |
+| `keyUnavailable` | A call with a tag that has no key, `CryptoVaultECIES.decrypt(_:tag:)` when the bytes do not open, RSA `publicKey(privateKey:)` |
+| `keyAlreadyExists` | `generateSecureEnclaveKey`, `CryptoVaultKeychainManager.save` |
+| `hardwareUnavailable` | `generateSecureEnclaveKey` without a Secure Enclave |
+| `userAuthenticationFailed` | `CryptoVaultECIES.decrypt(_:tag:)`, cancelled or failed user prompt |
+| `invalidConfiguration` | Empty tag or account name |
+| `storageFailed` | The Keychain or the Security framework failed, including RSA `generateKeyPair` |
+
+## Example app
+
+`Example/example.xcodeproj` runs each scheme. Every folder under `Example/example/` has a `*Demo.swift` with the calls and, where the app has its own choices to make, a `*Contract.swift`.
+
+## Limits your app has to handle
+
+- Rotate an AES key before about 2^32 messages. Do the same for a derived key, with the limit your contract sets.
+- Use one key for one purpose.
+- Keep keys in the Keychain or encrypt them to a Secure Enclave key. Never hard-code or log a key.
+- The library has no replay protection, ordering or sender identity. Put a message ID or sequence number in `aad` or in the signed bytes.
+- Do not encrypt a large file as one message. For large data, sign a digest.
+- Swift cannot zero `Data` or `SymmetricKey` reliably. Keep secrets in the narrowest scope.
+- A Secure Enclave key can be lost, for example after a restore to another device. A lost signing key has to be replaced and its public key registered again. A lost `CryptoVaultECIES` key takes every secret encrypted to it, so never keep data whose only copy depends on one.
+- The Secure Enclave protects a secret at rest. After loading, the secret is plain bytes in memory.
+- Apple's ECIES takes no associated data, so the encrypted bytes are not bound to a record or a label. If that matters, put the context inside the secret or in your own authenticated envelope.
+- `CryptoVaultECIES` encrypted bytes open on Apple platforms only. A server cannot decrypt them.
 
 ## Tests
 
