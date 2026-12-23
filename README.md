@@ -1,5 +1,14 @@
 # CryptoVault
 
+## 🙏 Support Me
+
+If you find my apps, libraries, or plugins helpful and would like to support their development and maintenance, you can consider buying me a coffee:
+
+- 🌍 [Support me on Ko-fi (Global)](https://ko-fi.com/fadlurahmanfdev)
+- 🇮🇩 [Dukung saya di Trakteer (Indonesia)](https://trakteer.id/fadlurahmanfdev/tip)
+
+---
+
 One Swift package for cryptography, so apps do not copy or rewrite crypto code. It builds on Apple CryptoKit and does not implement any cipher itself. RSA uses the Security framework, because CryptoKit has no RSA. More methods will follow.
 
 | Job | Type |
@@ -101,7 +110,16 @@ let decrypted = try oaep.decrypt(encrypted, privateKey: pair.privateKey)
 let publicKey = try oaep.publicKey(privateKey: pair.privateKey)
 ```
 
-OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. To encrypt more than 318 bytes, encrypt the data with `CryptoVaultAES` and encrypt the AES key with OAEP. `encrypt` throws `encryptionFailed`, `decrypt` throws `decryptionFailed` and `publicKey(privateKey:)` throws `keyUnavailable`.
+Public keys are PKCS#1 DER by default. Java, Android and most servers use SPKI (X.509), so pass the encoding when a key crosses to or from them. Private keys are always PKCS#1.
+
+```swift
+let spkiKey = try oaep.publicKey(privateKey: pair.privateKey, encoding: .subjectPublicKeyInfo)
+let forPeer = try CryptoVaultRSAOaep.encrypt(message, publicKey: peerPublicKey, encoding: .subjectPublicKeyInfo)
+```
+
+`generateKeyPair(encoding:)` and `CryptoVaultRSAPSS.verify(_:for:publicKey:encoding:)` take the same option.
+
+OAEP uses SHA-256, MGF1 with SHA-256 and an empty label. Both RSA types accept keys of 2048 to 4096 bits with the exponent 65537. To encrypt more than 318 bytes, encrypt the data with `CryptoVaultAES` and encrypt the AES key with OAEP. `encrypt` throws `encryptionFailed`, `decrypt` throws `decryptionFailed` and `publicKey(privateKey:)` throws `keyUnavailable`.
 
 ## Ed25519 signatures
 

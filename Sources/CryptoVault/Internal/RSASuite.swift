@@ -12,7 +12,7 @@ import Security
 /// Key transport is RSA-OAEP with SHA-256, MGF1 with SHA-256 and an empty
 /// label. Signatures are RSA-PSS with SHA-256, MGF1 with SHA-256 and a 32-byte
 /// salt. The two Security constants use these parameters, and they are not
-/// named in Apple's documentation. `RSAVectorTests` pins them against
+/// named in Apple's documentation. `CryptoVaultRSATests` pins them against
 /// OpenSSL: a ciphertext made with MGF1 SHA-1 does not open, and a signature
 /// with a salt of 20 or 0 bytes does not verify.
 enum RSASuite {
@@ -69,8 +69,15 @@ enum RSASuite {
         throw CryptoVaultError.storageFailed
     }
 
+    /// `nil` also for a key outside the public key rules: 2048 to 4096 bits and
+    /// the exponent 65537.
     static func privateKey(pkcs1: Data) -> SecKey? {
-        key(pkcs1, keyClass: kSecAttrKeyClassPrivate)
+        guard let key = key(pkcs1, keyClass: kSecAttrKeyClassPrivate),
+              publicKey(of: key) != nil
+        else {
+            return nil
+        }
+        return key
     }
 
     static func publicKey(_ key: RSAPublicKeyDER) -> SecKey? {
