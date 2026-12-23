@@ -23,7 +23,7 @@ Each layer uses only the layers below it.
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
 | Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDH` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
+| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
 ## Install

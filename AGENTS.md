@@ -41,7 +41,7 @@ Dependencies point down only. A lower layer never imports or names a higher one.
 |-------|-------|------|
 | App (the Example only) | `AESContract`, `Ed25519Contract`, `ECDSAContract`, `ECDHContract`, `HPKEContract`, `RSAContract` | Flows, labels, key IDs, account names, rotation, payloads, limits, policy |
 | Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSA`, `CryptoVaultECDH` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore` | Where key bytes live and how they are protected at rest |
+| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks, one uniform error |
 
 Files live in a folder per scheme inside each layer folder: `Sources/CryptoVault/API/<Scheme>/`, `Configuration/<Scheme>/`, `Model/<Scheme>/` and `Tests/CryptoVaultTests/API/<Scheme>/`, for example `API/RSA/CryptoVaultRSA.swift`. A new scheme adds its own folder. Types shared by several schemes (`CryptoVaultKeyProtection`, `CryptoVaultUserAuthentication`) stay at the root of `Model/`, and `Internal/` stays flat.

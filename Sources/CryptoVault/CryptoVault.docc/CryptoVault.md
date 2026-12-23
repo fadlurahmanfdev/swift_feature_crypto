@@ -18,6 +18,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 ### Key protection
 
 - ``CryptoVaultECIES``
+- ``CryptoVaultSEKeyManager``
 - ``CryptoVaultECIESConfiguration``
 - ``CryptoVaultECIESInfo``
 - ``CryptoVaultUserAuthentication``

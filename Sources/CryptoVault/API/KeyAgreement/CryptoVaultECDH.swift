@@ -35,14 +35,6 @@ public struct CryptoVaultECDH: Sendable {
         try SecureEnclaveKeyGenerator.generate(tag: tag)
     }
 
-    /// `true` when a key is saved under `tag`. It needs no user. Keys share one
-    /// set of tags, so a key another scheme saved under `tag` counts too.
-    ///
-    /// - Throws: `invalidConfiguration` for an empty tag, `storageFailed`.
-    public func containsKey(tag: String) throws -> Bool {
-        try SecureEnclaveKeyGenerator.contains(tag: tag)
-    }
-
     /// Creates a P-256 key pair in memory. It is not saved.
     ///
     /// Swift cannot zero `Data`, so keep the private key in the narrowest

@@ -49,15 +49,6 @@ final class CryptoVaultECIESTests: XCTestCase {
         }
     }
 
-    func testContainsKey() throws {
-        let missing = "test.missing.\(UUID().uuidString)"
-        XCTAssertFalse(try ecies.containsKey(tag: missing))
-        XCTAssertFalse(try CryptoVaultECDH().containsKey(tag: missing))
-        XCTAssertThrowsError(try ecies.containsKey(tag: "")) {
-            XCTAssertEqual($0 as? CryptoVaultError, .invalidConfiguration)
-        }
-    }
-
     func testRejectsAMalformedPublicKey() {
         for publicKey in [Data(), Data(count: 65), Data([0x04]) + Data(count: 64)] {
             XCTAssertThrowsError(try CryptoVaultECIES.encrypt(secret, publicKey: publicKey)) {
