@@ -11,7 +11,7 @@ import CryptoVault
 import Foundation
 
 enum ECDSADemo {
-    private static let payload = Data("transfer 10 to account 42".utf8)
+    private static let body = "transfer 10 to account 42"
 
     static func runSoftware() throws -> String {
         let log = DemoLog("ECDSA")
@@ -21,8 +21,9 @@ enum ECDSADemo {
         log.add("software P-256 key pair created in memory")
         log.add("public key (base64): \(pair.publicKey.base64EncodedString())")
 
+        let payload = ECDSAContract.payload(body: body, messageID: UUID(), date: Date())
         let signature = try ecdsa.sign(payload, privateKey: pair.privateKey)
-        try verify(signature, publicKey: pair.publicKey, log: log)
+        try verify(signature, for: payload, publicKey: pair.publicKey, log: log)
         return log.text
     }
 
@@ -40,12 +41,13 @@ enum ECDSADemo {
         }
         log.add("public key (base64): \(publicKey.base64EncodedString())")
 
+        let payload = ECDSAContract.payload(body: body, messageID: UUID(), date: Date())
         let signature = try ecdsa.sign(payload, tag: ECDSAContract.keyTag)
-        try verify(signature, publicKey: publicKey, log: log)
+        try verify(signature, for: payload, publicKey: publicKey, log: log)
         return log.text
     }
 
-    private static func verify(_ signature: Data, publicKey: Data, log: DemoLog) throws {
+    private static func verify(_ signature: Data, for payload: Data, publicKey: Data, log: DemoLog) throws {
         log.add("signature of \"\(payload.text)\" (\(signature.count) bytes, DER, base64): \(signature.base64EncodedString())")
         try CryptoVaultECDSA.verify(signature, for: payload, publicKey: publicKey)
         log.add("signature verified with the public key")
