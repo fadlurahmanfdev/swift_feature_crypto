@@ -20,7 +20,7 @@ public struct CryptoVaultRSAOaep: Sendable {
     /// - Returns: The private key, PKCS#1 DER, and the public key in `encoding`.
     /// - Throws: `storageFailed` if the device cannot make a 3072-bit key.
     public func generateKeyPair(encoding: CryptoVaultRSAPublicKeyEncoding = .pkcs1) throws -> (privateKey: Data, publicKey: Data) {
-        let pair = try RSASuite.generateKeyPair(policy: .require3072)
+        let pair = try RSASuite.generateKeyPair()
         return (pair.privateKey, RSAKeyCodec.encode(pair.publicKey, as: encoding))
     }
 

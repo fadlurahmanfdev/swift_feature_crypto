@@ -26,6 +26,6 @@ enum SecureEnclaveKeyGenerator {
             throw CryptoVaultError.hardwareUnavailable
         }
         let key = try SecKeyWrapping.makeKey(tag: Data(tag.utf8), hardware: true, authentication: authentication)
-        return try SecKeyWrapping.info(of: key).publicKey
+        return try SecKeyWrapping.publicKey(of: key)
     }
 }

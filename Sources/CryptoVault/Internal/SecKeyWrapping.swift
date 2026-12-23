@@ -107,18 +107,14 @@ enum SecKeyWrapping {
         }
     }
 
-    /// The public facts of a wrapping key. A key that lives in the Secure
-    /// Enclave reports the enclave token ID in its attributes.
-    static func info(of privateKey: SecKey) throws -> CryptoVaultECIESInfo {
+    /// The public key of a wrapping key, 65 bytes, SEC 1 uncompressed.
+    static func publicKey(of privateKey: SecKey) throws -> Data {
         guard let publicKey = SecKeyCopyPublicKey(privateKey),
-              let x963 = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?,
-              let attributes = SecKeyCopyAttributes(privateKey) as? [String: Any]
+              let x963 = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?
         else {
             throw CryptoVaultError.storageFailed
         }
-        let tokenID = attributes[kSecAttrTokenID as String] as? String
-        let isHardware = tokenID == (kSecAttrTokenIDSecureEnclave as String)
-        return CryptoVaultECIESInfo(publicKey: x963, protection: isHardware ? .hardware : .software)
+        return x963
     }
 
     /// Builds a public SecKey from a validated SEC 1 uncompressed point.

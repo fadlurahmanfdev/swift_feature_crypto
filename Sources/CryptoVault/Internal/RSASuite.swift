@@ -19,9 +19,8 @@ enum RSASuite {
     static let encryption = SecKeyAlgorithm.rsaEncryptionOAEPSHA256
     static let signature = SecKeyAlgorithm.rsaSignatureMessagePSSSHA256
 
-    /// The size every key generation tries first, and the only fallback.
-    static let preferredModulusBitCount = 3072
-    static let fallbackModulusBitCount = 2048
+    /// The size of every generated key.
+    static let generatedModulusBitCount = 3072
 
     /// Makes one RSA key of the given size, or `nil`.
     typealias Generator = (Int) -> SecKey?
@@ -36,37 +35,28 @@ enum RSASuite {
 
     // MARK: - Keys
 
-    /// Creates a key pair in memory only. Tries 3072 bits first. Under
-    /// `allow2048Fallback` it tries 2048 bits when that fails. A key whose real
-    /// size is not the size asked for is not used.
+    /// Creates a 3072-bit key pair in memory only. A key whose real size is not
+    /// 3072 bits is not used.
     ///
     /// - Returns: The PKCS#1 private key, which the caller wipes, and the
     ///   validated public key.
     static func generateKeyPair(
-        policy: CryptoVaultRSAModulusPolicy,
         using generator: Generator = securityGenerator
     ) throws -> (privateKey: Data, publicKey: RSAPublicKeyDER) {
-        let sizes = policy == .allow2048Fallback
-            ? [preferredModulusBitCount, fallbackModulusBitCount]
-            : [preferredModulusBitCount]
-
-        for bitCount in sizes {
-            guard let key = generator(bitCount),
-                  let publicSecKey = SecKeyCopyPublicKey(key),
-                  var privateDER = SecKeyCopyExternalRepresentation(key, nil) as Data?
-            else {
-                continue
-            }
-            guard let publicDER = SecKeyCopyExternalRepresentation(publicSecKey, nil) as Data?,
-                  let publicKey = RSAKeyCodec.publicKey(from: publicDER, encoding: .pkcs1),
-                  publicKey.modulusBitCount == bitCount
-            else {
-                privateDER.resetBytes(in: 0..<privateDER.count)
-                continue
-            }
-            return (privateDER, publicKey)
+        guard let key = generator(generatedModulusBitCount),
+              let publicSecKey = SecKeyCopyPublicKey(key),
+              var privateDER = SecKeyCopyExternalRepresentation(key, nil) as Data?
+        else {
+            throw CryptoVaultError.storageFailed
         }
-        throw CryptoVaultError.storageFailed
+        guard let publicDER = SecKeyCopyExternalRepresentation(publicSecKey, nil) as Data?,
+              let publicKey = RSAKeyCodec.publicKey(from: publicDER, encoding: .pkcs1),
+              publicKey.modulusBitCount == generatedModulusBitCount
+        else {
+            privateDER.resetBytes(in: 0..<privateDER.count)
+            throw CryptoVaultError.storageFailed
+        }
+        return (privateDER, publicKey)
     }
 
     /// `nil` also for a key outside the public key rules: 2048 to 4096 bits and
