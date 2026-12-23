@@ -7,8 +7,7 @@ import CryptoKit
 import Foundation
 
 /// The strict verification profile for Ed25519 (RFC 8032, plus the extra
-/// checks the practice asks for). Used by `CryptoVaultEd25519`, and for the
-/// own-signature check after signing. It never throws: every failure is `false`.
+/// checks the practice asks for). Used by `CryptoVaultEd25519.verify`. It never throws: every failure is `false`.
 ///
 /// Rules, in this order:
 /// 1. The signature is exactly 64 bytes and the public key exactly 32 bytes.

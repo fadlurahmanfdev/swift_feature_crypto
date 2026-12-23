@@ -1,10 +1,10 @@
 # ``CryptoVault``
 
-AES-256-GCM encryption, Ed25519, ECDSA P-256 and RSA signing, RSA key wrapping, X25519 and P-256 key agreement and Secure Enclave key wrapping for iOS and macOS, built on CryptoKit.
+AES-256-GCM and HPKE encryption, RSA-OAEP, Ed25519, ECDSA P-256 and RSA-PSS signatures, X25519 and P-256 key agreement, Secure Enclave keys and Keychain storage for iOS and macOS.
 
 ## Overview
 
-CryptoVault splits the work in two. The library owns the flow: key size, nonce, strict checks, key storage and one uniform error. Your app owns the contract: labels, key IDs, payload layouts, size limits and replay rules. Each app can choose its own contract, and the flow stays the same.
+CryptoVault splits the work in two. The library owns the flow: key size, nonce, strict checks and errors that give no detail about untrusted input. Your app owns the contract: labels, key IDs, payload layouts, size limits and replay rules. Each app can choose its own contract, and the flow stays the same.
 
 The library encrypts and signs the bytes you give it, unchanged. The example app (`Example/example/AES/AESContract.swift`) shows one way to build a contract.
 
@@ -14,36 +14,35 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 
 - ``CryptoVaultAES``
 - ``CryptoVaultHPKE``
-
-### Key protection
-
-- ``CryptoVaultECIES``
-- ``CryptoVaultSEKeyManager``
-- ``CryptoVaultECIESConfiguration``
-- ``CryptoVaultECIESInfo``
-- ``CryptoVaultSecureEnclaveConfiguration``
-- ``CryptoVaultUserAuthentication``
-- ``CryptoVaultKeyProtection``
-- ``CryptoVaultKeychainManager``
-
-### RSA
-
 - ``CryptoVaultRSAOaep``
-- ``CryptoVaultRSAPSS``
-- ``CryptoVaultRSAModulusPolicy``
 - ``CryptoVaultRSAPublicKeyEncoding``
+
+### Signing
+
+- ``CryptoVaultEd25519``
+- ``CryptoVaultECDSA``
+- ``CryptoVaultRSAPSS``
 
 ### Key agreement
 
 - ``CryptoVaultX25519``
 - ``CryptoVaultECDH``
 
-### Signing
+### Key protection and storage
 
-- ``CryptoVaultEd25519``
-- ``CryptoVaultEd25519Configuration``
-- ``CryptoVaultEd25519KeyInfo``
-- ``CryptoVaultECDSA``
+- ``CryptoVaultECIES``
+- ``CryptoVaultKeychainManager``
+- ``CryptoVaultSEKeyManager``
+- ``CryptoVaultSecureEnclaveConfiguration``
+- ``CryptoVaultUserAuthentication``
+
+### Types for later use
+
+No public call takes or returns these types yet.
+
+- ``CryptoVaultECIESInfo``
+- ``CryptoVaultKeyProtection``
+- ``CryptoVaultRSAModulusPolicy``
 
 ### Errors
 
