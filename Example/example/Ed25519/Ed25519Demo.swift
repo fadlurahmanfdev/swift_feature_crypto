@@ -27,7 +27,7 @@ enum Ed25519Demo {
         let message = Data("transfer 10 to account 42".utf8)
         log.add("message to sign (\(message.count) bytes)")
 
-        guard let stored = try CryptoVaultKeychainDataStore().load(account: Ed25519Contract.keyAccount) else {
+        guard let stored = try CryptoVaultKeychainManager().load(account: Ed25519Contract.keyAccount) else {
             throw CryptoVaultError.keyUnavailable
         }
         log.add("encrypted private key loaded from the Keychain (\(stored.count) bytes, base64): \(stored.base64EncodedString())")
@@ -60,7 +60,7 @@ enum Ed25519Demo {
         let encrypted = try CryptoVaultECIES().encrypt(key.privateKey, tag: Ed25519Contract.keyTag)
         log.add("private key encrypted with the P-256 key (\(encrypted.count) bytes, base64): \(encrypted.base64EncodedString())")
 
-        try CryptoVaultKeychainDataStore().save(encrypted, account: Ed25519Contract.keyAccount)
+        try CryptoVaultKeychainManager().save(encrypted, account: Ed25519Contract.keyAccount)
         log.add("encrypted private key saved in the Keychain, account \(Ed25519Contract.keyAccount)")
     }
 }

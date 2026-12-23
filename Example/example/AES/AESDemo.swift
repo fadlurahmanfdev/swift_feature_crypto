@@ -36,11 +36,11 @@ enum AESDemo {
 
         // The envelope tells the reader which version and which key this is.
         let envelope = AESContract.envelope(wrapped: encryptedAesKey)
-        try CryptoVaultKeychainDataStore().save(envelope, account: AESContract.keyAccount)
+        try CryptoVaultKeychainManager().save(envelope, account: AESContract.keyAccount)
         log.add("envelope (version \(AESContract.version), key ID \(AESContract.keyID)) saved in the Keychain, account \(AESContract.keyAccount)")
 
         // A missing item means the key is lost. Stop here, do not decrypt empty data.
-        guard let storedEnvelope = try CryptoVaultKeychainDataStore().load(account: AESContract.keyAccount) else {
+        guard let storedEnvelope = try CryptoVaultKeychainManager().load(account: AESContract.keyAccount) else {
             throw CryptoVaultError.keyUnavailable
         }
         log.add("envelope loaded from the Keychain, same as saved: \(storedEnvelope == envelope), base64: \(storedEnvelope.base64EncodedString())")

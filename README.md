@@ -13,7 +13,7 @@ The library and your app each own one half.
 
 A value belongs to the library only when the algorithm needs it. CryptoKit's Ed25519, ECDSA and AES-GCM take no key ID, so the library has none. The encodings of an ECDSA signature and public key are your contract, so the library takes them as required parameters with no default. `Example/example/AES/AESContract.swift` shows one app's contract.
 
-The same split covers key storage. The library never makes a secret for you. You make the key with its own scheme, for example `CryptoVaultAES.generateKey()`, and encrypt the bytes with `CryptoVaultECIES`, which uses a Secure Enclave key, and save them with `CryptoVaultKeychainDataStore`. Key generation, account names, rotation and retries are your app's flow. `Example/example/AES/AESDemo.swift` shows one.
+The same split covers key storage. The library never makes a secret for you. You make the key with its own scheme, for example `CryptoVaultAES.generateKey()`, and encrypt the bytes with `CryptoVaultECIES`, which uses a Secure Enclave key, and save them with `CryptoVaultKeychainManager`. Key generation, account names, rotation and retries are your app's flow. `Example/example/AES/AESDemo.swift` shows one.
 
 ### Layers
 
@@ -23,7 +23,7 @@ Each layer uses only the layers below it.
 |-------|-------|------|
 | App | Your code, `Example/example/<Scheme>/*Contract.swift` | Flows, labels, key IDs, account names, rotation, payload layouts, limits, policy |
 | Schemes with key custody | `CryptoVaultEd25519`, `CryptoVaultECDSA`, `CryptoVaultRSAOaep`, `CryptoVaultRSAPSS`, `CryptoVaultECDH` | The scheme's flow, the life of its key, and its static halves (verify, wrap) |
-| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainDataStore`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
+| Key custody | `CryptoVaultECIES` (with its static `encrypt`), `CryptoVaultKeychainManager`, `CryptoVaultSEKeyManager` | Where key bytes live and how they are protected at rest |
 | Primitives | `CryptoVaultAES`, `CryptoVaultX25519`, `CryptoVaultHPKE` | The algorithm, strict checks and one uniform error |
 
 ## Install
@@ -202,18 +202,18 @@ The Secure Enclave holds P-256 keys only. It cannot hold an AES key, an Ed25519 
 | Key | Where it lives |
 |-----|----------------|
 | ECDSA P-256 signing key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDSA`) |
-| AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultECIES` and `CryptoVaultKeychainDataStore`) |
+| AES-256 key, or any other secret bytes | Encrypted to a Secure Enclave key, saved in the Keychain (`CryptoVaultECIES` and `CryptoVaultKeychainManager`) |
 | Ed25519 seed | Encrypted to a Secure Enclave key (`CryptoVaultEd25519` does it) |
 | X25519 key pair | In memory, for one exchange |
 | P-256 agreement key | Inside the Secure Enclave, found by a tag (`CryptoVaultECDH`) |
 
 Where there is no Secure Enclave (the Simulator, some devices), the key is a non-extractable software key and the library reports `CryptoVaultKeyProtection.software`.
 
-`CryptoVaultECIES` holds a P-256 key inside the Secure Enclave, named by a tag. It encrypts bytes to that key and decrypts them inside the chip. `CryptoVaultKeychainDataStore` saves and loads the encrypted bytes under an account. Both take plain `Data`, so they hold a key of any algorithm: an AES key, an Ed25519 seed, an RSA private key. Your app joins the two.
+`CryptoVaultECIES` holds a P-256 key inside the Secure Enclave, named by a tag. It encrypts bytes to that key and decrypts them inside the chip. `CryptoVaultKeychainManager` saves and loads the encrypted bytes under an account. Both take plain `Data`, so they hold a key of any algorithm: an AES key, an Ed25519 seed, an RSA private key. Your app joins the two.
 
 ```swift
 let ecies = CryptoVaultECIES()
-let store = CryptoVaultKeychainDataStore()
+let store = CryptoVaultKeychainManager()
 _ = try ecies.generateSecureEnclaveKey(tag: "com.example.keys.wrap")   // once, throws keyAlreadyExists
 
 // Make the key with its own scheme, encrypt it, then save the bytes.

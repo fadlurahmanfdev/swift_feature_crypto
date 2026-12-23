@@ -23,7 +23,7 @@ The library encrypts and signs the bytes you give it, unchanged. The example app
 - ``CryptoVaultECIESInfo``
 - ``CryptoVaultUserAuthentication``
 - ``CryptoVaultKeyProtection``
-- ``CryptoVaultKeychainDataStore``
+- ``CryptoVaultKeychainManager``
 
 ### RSA
 

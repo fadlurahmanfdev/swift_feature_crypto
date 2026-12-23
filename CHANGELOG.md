@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Removed
-- The old `CryptoVaultKeychainDataStore` (it took a service name and an accessibility level), `CryptoVaultSecureDataStore` and `CryptoVaultDataAccessibility`. The new `CryptoVaultKeychainDataStore` has no configuration: items stay on this device and are readable while it is unlocked.
+- The old `CryptoVaultKeychainManager` (it took a service name and an accessibility level), `CryptoVaultSecureDataStore` and `CryptoVaultDataAccessibility`. The new `CryptoVaultKeychainManager` has no configuration: items stay on this device and are readable while it is unlocked.
 - The old `CryptoVaultX25519` class and `CryptoVaultX25519Agreement`. `CryptoVaultX25519` is now a struct that keeps no key: `generateKeyPair`, `sharedSecret` and a static `deriveKey`.
 - The old `CryptoVaultECDH`, `CryptoVaultECDHAgreement`, `CryptoVaultECDHConfiguration`, `CryptoVaultECDHKeyInfo` and `CryptoVaultECDHPublicKeyEncoding`, with their internal key stores. `CryptoVaultECDH` is now the type described under Added.
 - `CryptoVaultRSAV2` is split into `CryptoVaultRSAOaep` (encrypt, decrypt) and `CryptoVaultRSAPSS` (sign, verify). The key bytes and algorithms are the same.
@@ -13,6 +13,7 @@
 - `CryptoVaultECDH`: ECDH P-256 with a Secure Enclave key named by a tag (`generateSecureEnclaveKey`, `sharedSecret`) a key pair in memory (`generateKeyPair`), agreement with either kind of key (`sharedSecret`) and a static HKDF-SHA256 `deriveKey` that returns a 32-byte AES key. The ECDH example app demo now uses it and replaces the earlier ECDH demos.
 - Renamed `CryptoVaultP256V2` to `CryptoVaultECIES` and `CryptoVaultP256Info` to `CryptoVaultECIESInfo`. The behavior and the Keychain tags are the same.
 - `CryptoVaultECIES`: `generateKey(tag:)` is now `generateSecureEnclaveKey(tag:)`. Added `generateKeyPair`, `decrypt(_:privateKey:)` and the static `encrypt(_:publicKey:)` for software keys, with an example app demo for each kind of key.
+- Renamed `CryptoVaultKeychainDataStore` to `CryptoVaultKeychainManager`. The behavior and the Keychain items are the same.
 - `CryptoVaultSEKeyManager`: `isSecureEnclaveAvailable()` and `containsKey(tag:)`.
 - `CryptoVaultECDSA`: ECDSA P-256 with SHA-256 with a Secure Enclave key named by a tag (`generateSecureEnclaveKey`, `publicKey`, `sign`) or a software key pair in memory (`generateKeyPair`, `sign`), and a static `verify` (DER signature, 65-byte public key). The ECDSA example app demos, one per kind of key, use it and replaces the earlier ECDSA demos.
 - `Vectors/ecdh-p256-v1.json` (the RFC 5903 256-bit group, keys derived with OpenSSL and checked from both sides, rejected peer keys) and its tests.
@@ -66,14 +67,14 @@
   | `HPKECipher`, `HPKEKeyPair` | `CryptoVaultHPKE` (`seal` is static) |
   | `P256Encryptor` | `CryptoVaultECIES.encrypt(_:publicKey:)` (static) |
   | `SecureEnclaveKeyStore`, `SecureEnclaveKeyStoreConfiguration` | `CryptoVaultSecureEnclaveKeyStore`, `CryptoVaultSecureEnclaveKeyStoreConfiguration` |
-  | `KeychainDataStore`, `SecureDataStore` | `CryptoVaultKeychainDataStore`, `CryptoVaultSecureDataStore` |
+  | `KeychainDataStore`, `SecureDataStore` | `CryptoVaultKeychainManager`, `CryptoVaultSecureDataStore` |
   | `KeyProtection`, `UserAuthentication`, `DataAccessibility` | `CryptoVaultKeyProtection`, `CryptoVaultUserAuthentication`, `CryptoVaultDataAccessibility` |
 - `AGENTS.md`, `README.md` and the DocC page follow the one-class-per-algorithm rule.
 - `WrappingKey`, `WrappingKeyConfiguration`, `WrappingKeyInfo` and `KeyWrapper` are now `CryptoVaultECIES`, `CryptoVaultECIESConfiguration`, `CryptoVaultECIESInfo` and the static `CryptoVaultECIES.encrypt(_:publicKey:)`. `wrap` and `unwrap` are `encrypt` and `decrypt`, and the `SymmetricKey` overloads are gone: pass the key bytes. The Keychain tag `<service>.wrapping-key.wrap` is unchanged, so installed keys keep working.
 - Example app: the AES demos call `CryptoVaultAES` directly. `DemoEnvelope`, `WrappedKeyContract` and `WrappedKeyDemo` are removed, and the AES demos log every step and three rejected cases.
 - The example app is grouped the same way: a folder per scheme (`AES`, `Ed25519`, `ECDSA`, `ECDH`, `HPKE`, `RSA`, `KeyCustody`) with its contract and demo, `Shared` for `DemoLog`, `DemoEnvelope` and `SignedMessage`, and `App` for the screens. `AppContract` is split into `AESContract` and `Ed25519Contract`, `Demos` into `AESDemo` and `Ed25519Demo`, and the signed message layout that Ed25519, ECDSA and RSA used three times is one `SignedMessage.build`. Demo output and bytes are the same.
-- Source and test files moved into a folder per scheme (`AES`, `Ed25519`, `ECDSA`, `ECDH`, `HPKE`, `RSA`, `KeyCustody`) inside `API/`, `Configuration/`, `Model/` and `Tests/CryptoVaultTests/API/`. No type, name or behavior changed. The key wrapping and storage types (`CryptoVaultECIES`, `CryptoVaultSecureDataStore`, `CryptoVaultKeychainDataStore`) are in `KeyCustody`.
-- `KeychainSeedVault` and `KeychainECDSAKeyStore` create, wrap, unwrap and delete their wrapping key through the new internal `WrappingKeyVault`, and `KeychainRecordStore` stores through `CryptoVaultKeychainDataStore`. The hardware or software choice exists once. Keychain tags and the stored record layout are unchanged, so existing keys keep working.
+- Source and test files moved into a folder per scheme (`AES`, `Ed25519`, `ECDSA`, `ECDH`, `HPKE`, `RSA`, `KeyCustody`) inside `API/`, `Configuration/`, `Model/` and `Tests/CryptoVaultTests/API/`. No type, name or behavior changed. The key wrapping and storage types (`CryptoVaultECIES`, `CryptoVaultSecureDataStore`, `CryptoVaultKeychainManager`) are in `KeyCustody`.
+- `KeychainSeedVault` and `KeychainECDSAKeyStore` create, wrap, unwrap and delete their wrapping key through the new internal `WrappingKeyVault`, and `KeychainRecordStore` stores through `CryptoVaultKeychainManager`. The hardware or software choice exists once. Keychain tags and the stored record layout are unchanged, so existing keys keep working.
 - `StoredKeyRecord` takes the public key length as a parameter (32 for Ed25519, 65 for ECDSA) and calls its key bytes `keyData`. The stored Ed25519 layout is unchanged. The Keychain item code moved to `KeychainRecordStore`, shared by the Ed25519 and ECDSA vaults.
 - The doc comments of `CryptoVaultKeyProtection` and `CryptoVaultError` cover both signing schemes.
 - Doc comments of `CryptoVaultEd25519`, `CryptoVaultEd25519KeyInfo` and `CryptoVaultKeyProtection` no longer name a sender, a recipient or a server. The `CryptoVaultX25519` doc says a pair lives in memory only.

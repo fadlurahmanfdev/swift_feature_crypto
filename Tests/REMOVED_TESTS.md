@@ -65,4 +65,4 @@ Broke because `RSAPublicKeyEncoding` is now `CryptoVaultRSAPublicKeyEncoding`. T
 
 ## Not covered by any test now
 
-HPKE (`CryptoVaultHPKE`, vector file `Vectors/hpke-v1.json`), the Keychain data store (`CryptoVaultKeychainDataStore`), ECIES (`CryptoVaultECIES`, vector file `Vectors/key-wrapping-v1.json`), and the signing and agreement calls of `CryptoVaultECDSA`, `CryptoVaultEd25519`, `CryptoVaultECDH` and `CryptoVaultX25519`. Several of these never had tests that ran on a device, because they need a Secure Enclave or a Keychain host.
+HPKE (`CryptoVaultHPKE`, vector file `Vectors/hpke-v1.json`), the Keychain data store (`CryptoVaultKeychainManager`), ECIES (`CryptoVaultECIES`, vector file `Vectors/key-wrapping-v1.json`), and the signing and agreement calls of `CryptoVaultECDSA`, `CryptoVaultEd25519`, `CryptoVaultECDH` and `CryptoVaultX25519`. Several of these never had tests that ran on a device, because they need a Secure Enclave or a Keychain host.

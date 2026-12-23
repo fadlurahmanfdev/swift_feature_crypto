@@ -35,10 +35,10 @@ enum RSADemo {
         let encryptedKey = try CryptoVaultECIES().encrypt(key.privateKey, tag: RSAContract.keyTag)
         log.add("private key encrypted with the P-256 key (\(encryptedKey.count) bytes, base64): \(encryptedKey.base64EncodedString())")
 
-        try CryptoVaultKeychainDataStore().save(encryptedKey, account: RSAContract.keyAccount)
+        try CryptoVaultKeychainManager().save(encryptedKey, account: RSAContract.keyAccount)
         log.add("encrypted private key saved in the Keychain, account \(RSAContract.keyAccount)")
 
-        let stored = try CryptoVaultKeychainDataStore().load(account: RSAContract.keyAccount)
+        let stored = try CryptoVaultKeychainManager().load(account: RSAContract.keyAccount)
         log.add("encrypted private key loaded from the Keychain, same as saved: \(stored == encryptedKey), base64: \(stored?.base64EncodedString() ?? "nil")")
 
         let loadedP256PublicKey = try CryptoVaultECIES().publicKey(tag: RSAContract.keyTag)
