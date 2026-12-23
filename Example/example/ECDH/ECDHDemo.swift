@@ -31,8 +31,11 @@ enum ECDHDemo {
         log.add("client secret == server secret: \(clientSecret == serverSecret)")
 
         // The shared secret is not a key. Each side derives the AES key with HKDF.
-        let clientKey = CryptoVaultECDH.deriveKey(sharedSecret: clientSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
-        let serverKey = CryptoVaultECDH.deriveKey(sharedSecret: serverSecret, salt: ECDHContract.hkdfSalt, info: ECDHContract.hkdfInfo)
+        // ECDH does not prove who sent a public key. A real app authenticates both,
+        // for example with a signature.
+        let info = ECDHContract.hkdfInfo(clientPublicKey: clientPublicKey, serverPublicKey: server.publicKey)
+        let clientKey = CryptoVaultECDH.deriveKey(sharedSecret: clientSecret, salt: ECDHContract.hkdfSalt, info: info)
+        let serverKey = CryptoVaultECDH.deriveKey(sharedSecret: serverSecret, salt: ECDHContract.hkdfSalt, info: info)
         let clientKeyBytes = clientKey.withUnsafeBytes { Data($0) }
         let serverKeyBytes = serverKey.withUnsafeBytes { Data($0) }
         log.add("client AES key (\(clientKeyBytes.count) bytes, base64): \(clientKeyBytes.base64EncodedString())")
