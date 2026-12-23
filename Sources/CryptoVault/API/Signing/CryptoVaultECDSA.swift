@@ -25,7 +25,11 @@ import Security
 public struct CryptoVaultECDSA: Sendable {
     private static let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
 
-    public init() {}
+    private let configuration: CryptoVaultSecureEnclaveConfiguration
+
+    public init(configuration: CryptoVaultSecureEnclaveConfiguration = .init()) {
+        self.configuration = configuration
+    }
 
     /// Creates the key in the Secure Enclave and saves it in the Keychain.
     ///
@@ -35,7 +39,7 @@ public struct CryptoVaultECDSA: Sendable {
     ///   if a key has this tag, `hardwareUnavailable` if there is no Secure
     ///   Enclave.
     public func generateSecureEnclaveKey(tag: String) throws -> Data {
-        try SecureEnclaveKeyGenerator.generate(tag: tag)
+        try SecureEnclaveKeyGenerator.generate(tag: tag, authentication: configuration.userAuthentication)
     }
 
     /// Creates a P-256 key pair in software, in memory. It is not saved.
@@ -74,15 +78,18 @@ public struct CryptoVaultECDSA: Sendable {
     /// Signs `message` with the private key saved under `tag`.
     ///
     /// - Returns: The signature, strict DER.
-    /// - Throws: `keyUnavailable` if no key has this tag, `signingFailed`.
+    /// - Throws: `keyUnavailable` if no key has this tag,
+    ///   `keyLocked`,
+    ///   `userAuthenticationFailed`, `signingFailed`.
     public func sign(_ message: Data, tag: String) throws -> Data {
         guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
             throw CryptoVaultError.keyUnavailable
         }
+        var error: Unmanaged<CFError>?
         guard SecKeyIsAlgorithmSupported(key, .sign, Self.algorithm),
-              let signature = SecKeyCreateSignature(key, Self.algorithm, message as CFData, nil) as Data?
+              let signature = SecKeyCreateSignature(key, Self.algorithm, message as CFData, &error) as Data?
         else {
-            throw CryptoVaultError.signingFailed
+            throw SecKeyWrapping.failure(error?.takeRetainedValue(), otherwise: .signingFailed)
         }
         return signature
     }

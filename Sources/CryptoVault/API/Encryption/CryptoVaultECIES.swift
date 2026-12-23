@@ -21,7 +21,11 @@ import Security
 /// Which kind of key, the tag, how an in-memory private key is protected, the
 /// secret and where the encrypted bytes are kept.
 public struct CryptoVaultECIES: Sendable {
-    public init() {}
+    private let configuration: CryptoVaultSecureEnclaveConfiguration
+
+    public init(configuration: CryptoVaultSecureEnclaveConfiguration = .init()) {
+        self.configuration = configuration
+    }
 
     /// Creates the key in the Secure Enclave and saves it in the Keychain.
     ///
@@ -31,7 +35,7 @@ public struct CryptoVaultECIES: Sendable {
     ///   if a key has this tag, `hardwareUnavailable` if there is no Secure
     ///   Enclave.
     public func generateSecureEnclaveKey(tag: String) throws -> Data {
-        try SecureEnclaveKeyGenerator.generate(tag: tag)
+        try SecureEnclaveKeyGenerator.generate(tag: tag, authentication: configuration.userAuthentication)
     }
 
     /// Creates a P-256 key pair in software, in memory. It is not saved.
@@ -85,7 +89,8 @@ public struct CryptoVaultECIES: Sendable {
     /// needs no Secure Enclave access and no user.
     ///
     /// - Returns: `ephemeral public key (65) | ciphertext (n) | tag (16)`.
-    /// - Throws: `keyUnavailable` if no key has this tag, `storageFailed`.
+    /// - Throws: `keyUnavailable` if no key has this tag, `keyLocked`,
+    ///   `storageFailed`.
     public func encrypt(_ secret: Data, tag: String) throws -> Data {
         guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
             throw CryptoVaultError.keyUnavailable
@@ -104,8 +109,8 @@ public struct CryptoVaultECIES: Sendable {
     /// Decrypts `encrypted` with the private key saved under `tag`. This runs
     /// inside the Secure Enclave. The private key never leaves it.
     ///
-    /// - Throws: `keyUnavailable` if no key has this tag or the bytes do not
-    ///   open, `userAuthenticationFailed`.
+    /// - Throws: `keyUnavailable` if no key has this tag, `keyLocked`,
+    ///   `userAuthenticationFailed`, `decryptionFailed` if the bytes do not open.
     public func decrypt(_ encrypted: Data, tag: String) throws -> Data {
         guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
             throw CryptoVaultError.keyUnavailable

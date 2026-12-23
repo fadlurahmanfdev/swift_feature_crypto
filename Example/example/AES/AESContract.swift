@@ -11,6 +11,9 @@ enum AESContract {
     /// The tag of the P-256 key in the Keychain.
     static let keyTag = "com.example.aes.p256"
 
+    /// The Keychain service that owns this app's items.
+    static let keyService = "com.example.aes"
+
     /// The Keychain account that holds the encrypted AES key.
     static let keyAccount = "aes.key"
 

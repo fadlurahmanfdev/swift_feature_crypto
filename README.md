@@ -22,7 +22,7 @@ One Swift package for cryptography, so apps do not copy or rewrite crypto code. 
 Swift Package Manager, iOS 16+ and macOS 13+. HPKE needs iOS 17 or macOS 14.
 
 ```swift
-.package(url: "<repository URL>", from: "1.0.0")
+.package(url: "https://github.com/fadlurahmanfdev/swift_feature_crypto.git", from: "0.0.1")
 ```
 
 Then add the `CryptoVault` product to your target.
@@ -209,7 +209,7 @@ let peerSecret = try ecdh.sharedSecret(privateKey: peer.privateKey, peerPublicKe
 let key = CryptoVaultECDH.deriveKey(sharedSecret: secret, salt: salt, info: info)
 ```
 
-`secret` and `peerSecret` are equal. A peer public key that is not a 65-byte uncompressed point on the curve throws `keyAgreementFailed`. A tag with no key throws `keyUnavailable`. Use a tag of its own, never one that signs or encrypts.
+`secret` and `peerSecret` are equal. A peer public key that is not a 65-byte uncompressed point on the curve throws `keyAgreementFailed`. A tag with no key throws `keyUnavailable`, and a locked device throws `keyLocked`. Use a tag of its own, never one that signs or encrypts.
 
 ## Protecting keys
 
@@ -258,23 +258,34 @@ let decrypted = try ecies.decrypt(encrypted, privateKey: pair.privateKey)
 
 The algorithm is ECIES on P-256 with X9.63 SHA-256 and AES-GCM. The encrypted form is `public key (65) | ciphertext (n) | tag (16)`, so a 32-byte AES key becomes 113 bytes.
 
-`encrypt(_:tag:)` needs no user and no Secure Enclave access, and throws `keyUnavailable` for a tag with no key. `decrypt(_:tag:)` throws `keyUnavailable` when the key is lost or the bytes were changed, and `userAuthenticationFailed` when a user prompt was cancelled. The static `encrypt` throws `wrappingFailed` and `decrypt(_:privateKey:)` throws `decryptionFailed`.
+`encrypt(_:tag:)` needs no user and no Secure Enclave access, and throws `keyUnavailable` for a tag with no key. `decrypt(_:tag:)` throws `keyUnavailable` for a tag with no key, `keyLocked` while the device is locked, `userAuthenticationFailed` when a user prompt was cancelled and `decryptionFailed` when the bytes do not open. The static `encrypt` throws `wrappingFailed` and `decrypt(_:privateKey:)` throws `decryptionFailed`.
 
 [`AESDemo.swift`](Example/example/AES/AESDemo.swift) runs the Secure Enclave flow with a log line for each step.
 
-### CryptoVaultKeychainManager
+### Face ID, Touch ID and passcode
 
-It stores plain bytes, one item per account, so encrypt a secret before you save it.
+Set a configuration to make a Secure Enclave key ask for the user. It works the same on `CryptoVaultECIES`, `CryptoVaultECDSA` and `CryptoVaultECDH`. With no configuration the key asks for nothing.
 
 ```swift
-let store = CryptoVaultKeychainManager()
+let ecdsa = CryptoVaultECDSA(configuration: .init(userAuthentication: .userPresence))
+let publicKey = try ecdsa.generateSecureEnclaveKey(tag: "com.example.signing")
+```
+
+`.userPresence` accepts biometrics or the passcode. `.biometryCurrentSet` accepts only the biometrics enrolled at creation, and the key is lost when they change. The level is fixed when the key is created. Using the key throws `userAuthenticationFailed` when the user cancels or fails the prompt. Face ID needs `NSFaceIDUsageDescription` in your Info.plist.
+
+### CryptoVaultKeychainManager
+
+It stores plain bytes, one item per service and account, so encrypt a secret before you save it. The service says who owns the item and the account says which item it is. A manager never reads or deletes an item of another service, such as one saved by another library in your app. The default service is `com.fadlurahmanfdev.cryptovault`. Keep the same service between releases, or saved items are no longer found.
+
+```swift
+let store = CryptoVaultKeychainManager(service: "com.example.keys")   // or CryptoVaultKeychainManager()
 
 try store.save(encrypted, account: "aes.key.1")    // never overwrites
 let saved = try store.load(account: "aes.key.1")   // nil if the account is empty
 try store.delete(account: "aes.key.1")             // no error if already empty
 ```
 
-Items stay on this device, are readable while it is unlocked and never sync. A second `save` to an account throws `keyAlreadyExists`, so `delete` first to replace an item. An empty account name throws `invalidConfiguration` and any other Keychain failure throws `storageFailed`.
+Items stay on this device, are readable while it is unlocked and never sync. A second `save` to an account throws `keyAlreadyExists`, so `delete` first to replace an item. An empty service or account throws `invalidConfiguration` and any other Keychain failure throws `storageFailed`.
 
 ### CryptoVaultSEKeyManager
 
@@ -290,7 +301,15 @@ guard manager.isSecureEnclaveAvailable() else {
 let exists = try manager.containsKey(tag: "com.example.signing")
 ```
 
-Neither call reads a private key, so neither asks for the user. `containsKey` throws `invalidConfiguration` for an empty tag.
+Neither call reads a private key, so neither asks for the user.
+
+Delete a key to rotate it or to clear it at logout. A missing key is not an error.
+
+```swift
+try manager.deleteSecureEnclaveKey(tag: "com.example.signing")
+```
+
+Deletion cannot be undone. Data encrypted to a deleted `CryptoVaultECIES` key can never be decrypted. Both calls throw `invalidConfiguration` for an empty tag.
 
 ## Errors
 
@@ -302,27 +321,32 @@ let ecies = CryptoVaultECIES()
 do {
     let secret = try ecies.decrypt(encrypted, tag: "com.example.keys.wrap")
     print("opened \(secret.count) bytes")
+} catch CryptoVaultError.keyLocked {
+    // The device is locked. Try again after the user unlocks.
 } catch CryptoVaultError.userAuthenticationFailed {
     // The key is intact. Ask the user again.
 } catch CryptoVaultError.keyUnavailable {
-    // The secret cannot be recovered. Fetch or create it again.
+    // No key has this tag. The secret cannot be recovered: fetch or create it again.
+} catch CryptoVaultError.decryptionFailed {
+    // The key exists, but the bytes do not open. Keep the key and check the bytes.
 }
 ```
 
 | Case | Thrown by |
 |------|-----------|
 | `invalidKey` | `CryptoVaultAES.encrypt`, key is not 256 bits |
-| `decryptionFailed` | `CryptoVaultAES.decrypt`, `CryptoVaultHPKE.open`, `CryptoVaultRSAOaep.decrypt`, `CryptoVaultECIES.decrypt(_:privateKey:)` |
+| `decryptionFailed` | `CryptoVaultAES.decrypt`, `CryptoVaultHPKE.open`, `CryptoVaultRSAOaep.decrypt`, `CryptoVaultECIES.decrypt` |
 | `encryptionFailed` | `CryptoVaultHPKE.seal`, `CryptoVaultRSAOaep.encrypt` |
 | `wrappingFailed` | `CryptoVaultECIES.encrypt(_:publicKey:)` |
 | `signingFailed` | `sign` on Ed25519, ECDSA and RSA-PSS |
 | `verificationFailed` | `verify` on Ed25519, ECDSA and RSA-PSS |
 | `keyAgreementFailed` | `sharedSecret` on X25519 and ECDH |
-| `keyUnavailable` | A call with a tag that has no key, `CryptoVaultECIES.decrypt(_:tag:)` when the bytes do not open, RSA `publicKey(privateKey:)` |
+| `keyUnavailable` | A call with a tag that has no key, RSA `publicKey(privateKey:)` |
+| `keyLocked` | A call with a tag, or `CryptoVaultKeychainManager.save` and `load`, while the device is locked |
 | `keyAlreadyExists` | `generateSecureEnclaveKey`, `CryptoVaultKeychainManager.save` |
 | `hardwareUnavailable` | `generateSecureEnclaveKey` without a Secure Enclave |
-| `userAuthenticationFailed` | `CryptoVaultECIES.decrypt(_:tag:)`, cancelled or failed user prompt |
-| `invalidConfiguration` | Empty tag or account name |
+| `userAuthenticationFailed` | Decrypt, sign and agreement with a tag, cancelled or failed user prompt |
+| `invalidConfiguration` | Empty tag, service or account |
 | `storageFailed` | The Keychain or the Security framework failed, including RSA `generateKeyPair` |
 
 ## Example app
@@ -347,6 +371,10 @@ do {
 ```bash
 swift test
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ## Disclaimer
 

@@ -10,7 +10,7 @@ import Foundation
 /// ## What the library does (the flow)
 ///
 /// Reports whether this device has a Secure Enclave and whether a P-256 key is
-/// saved under a tag. It reads no private key, so it never asks for the user.
+/// saved under a tag, and deletes it. It reads no private key, so it never asks for the user.
 ///
 /// ## What your app decides (the contract)
 ///
@@ -29,5 +29,17 @@ public struct CryptoVaultSEKeyManager: Sendable {
     /// - Throws: `invalidConfiguration` for an empty tag, `storageFailed`.
     public func containsKey(tag: String) throws -> Bool {
         try SecureEnclaveKeyGenerator.contains(tag: tag)
+    }
+
+    /// Deletes the key saved under `tag`. A missing key is not an error.
+    ///
+    /// This cannot be undone. Data encrypted to a deleted `CryptoVaultECIES`
+    /// key can never be decrypted, and a new signing or agreement key has a new
+    /// public key that the other party must receive.
+    ///
+    /// - Throws: `invalidConfiguration` for an empty tag, `storageFailed`.
+    public func deleteSecureEnclaveKey(tag: String) throws {
+        guard !tag.isEmpty else { throw CryptoVaultError.invalidConfiguration }
+        try SecKeyWrapping.deleteKey(tag: Data(tag.utf8))
     }
 }
