@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 
 /// Wraps and unwraps a seed with an EC P-256 key, using the Security
@@ -76,14 +77,19 @@ enum SecKeyWrapping {
     }
 
     /// Finds a stored wrapping key by its tag.
-    static func loadKey(tag: Data) throws -> SecKey? {
-        let query: [String: Any] = [
+    ///
+    /// A `context` stays with the returned key and drives its user prompt.
+    static func loadKey(tag: Data, context: LAContext? = nil) throws -> SecKey? {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassKey,
             kSecAttrApplicationTag as String: tag,
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
             kSecReturnRef as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
+        if let context {
+            query[kSecUseAuthenticationContext as String] = context
+        }
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
@@ -152,12 +158,13 @@ enum SecKeyWrapping {
 
     /// `true` when the user cancelled or failed the authentication prompt. The
     /// Security framework reports it in its own domain or as an `LAError`
-    /// (-1 failed, -2 user cancel, -3 fallback, -4 system cancel).
+    /// (-1 failed, -2 user cancel, -3 fallback, -4 system cancel, -9 app cancel,
+    /// -10 invalidated context).
     static func isAuthenticationFailure(_ error: CFError?) -> Bool {
         guard let error else { return false }
         let code = CFErrorGetCode(error)
         if CFErrorGetDomain(error) as String == "com.apple.LocalAuthentication" {
-            return (-4 ... -1).contains(code)
+            return (-4 ... -1).contains(code) || code == -9 || code == -10
         }
         return code == Int(errSecUserCanceled) || code == Int(errSecAuthFailed)
     }

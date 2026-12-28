@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 
 /// ECDSA P-256 with SHA-256. A key is either inside the Secure Enclave and
@@ -82,7 +83,18 @@ public struct CryptoVaultECDSA: Sendable {
     ///   `keyLocked`,
     ///   `userAuthenticationFailed`, `signingFailed`.
     public func sign(_ message: Data, tag: String) throws -> Data {
-        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
+        try sign(message, tag: tag, context: nil)
+    }
+
+    /// The same as `sign(_:tag:)`, with your own `LAContext` for the user
+    /// prompt. The library passes it to the Keychain unchanged.
+    ///
+    /// - Parameter context: Its texts, such as `localizedReason`, go to the
+    ///   system prompt. `nil` behaves like the call without it. A context that
+    ///   already passed can skip the next prompt, so use a new one when each
+    ///   use needs its own approval.
+    public func sign(_ message: Data, tag: String, context: LAContext?) throws -> Data {
+        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8), context: context) else {
             throw CryptoVaultError.keyUnavailable
         }
         var error: Unmanaged<CFError>?

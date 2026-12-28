@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 
 /// ECIES on P-256 with X9.63 SHA-256 and AES-GCM. A key is either inside the
@@ -112,7 +113,18 @@ public struct CryptoVaultECIES: Sendable {
     /// - Throws: `keyUnavailable` if no key has this tag, `keyLocked`,
     ///   `userAuthenticationFailed`, `decryptionFailed` if the bytes do not open.
     public func decrypt(_ encrypted: Data, tag: String) throws -> Data {
-        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
+        try decrypt(encrypted, tag: tag, context: nil)
+    }
+
+    /// The same as `decrypt(_:tag:)`, with your own `LAContext` for the user
+    /// prompt. The library passes it to the Keychain unchanged.
+    ///
+    /// - Parameter context: Its texts, such as `localizedReason`, go to the
+    ///   system prompt. `nil` behaves like the call without it. A context that
+    ///   already passed can skip the next prompt, so use a new one when each
+    ///   use needs its own approval.
+    public func decrypt(_ encrypted: Data, tag: String, context: LAContext?) throws -> Data {
+        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8), context: context) else {
             throw CryptoVaultError.keyUnavailable
         }
         return try SecKeyWrapping.unwrap(encrypted, with: key)

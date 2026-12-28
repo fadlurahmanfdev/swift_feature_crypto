@@ -12,6 +12,9 @@ final class CryptoVaultECDSATests: XCTestCase {
             CFErrorCreate(nil, domain as CFString, code, nil)
         }
         XCTAssertTrue(SecKeyWrapping.isAuthenticationFailure(error("com.apple.LocalAuthentication", -2)))
+        XCTAssertTrue(SecKeyWrapping.isAuthenticationFailure(error("com.apple.LocalAuthentication", -9)))
+        XCTAssertTrue(SecKeyWrapping.isAuthenticationFailure(error("com.apple.LocalAuthentication", -10)))
+        XCTAssertFalse(SecKeyWrapping.isAuthenticationFailure(error("com.apple.LocalAuthentication", -5)))
         XCTAssertTrue(SecKeyWrapping.isAuthenticationFailure(error(NSOSStatusErrorDomain, -128)))
         XCTAssertFalse(SecKeyWrapping.isAuthenticationFailure(error(NSOSStatusErrorDomain, -50)))
         XCTAssertFalse(SecKeyWrapping.isAuthenticationFailure(nil))

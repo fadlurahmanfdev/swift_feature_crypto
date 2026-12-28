@@ -31,7 +31,7 @@ One Swift package for cryptography, so apps do not copy or rewrite crypto code. 
 Swift Package Manager, iOS 13+ and macOS 13+. `deriveKey` (HKDF, for X25519 and ECDH) needs iOS 14. HPKE needs iOS 17 or macOS 14.
 
 ```swift
-.package(url: "https://github.com/fadlurahmanfdev/swift_feature_crypto.git", from: "0.0.1")
+.package(url: "https://github.com/fadlurahmanfdev/swift_feature_crypto.git", from: "0.2.0")
 ```
 
 Then add the `CryptoVault` product to your target.
@@ -290,6 +290,24 @@ let publicKey = try ecdsa.generateSecureEnclaveKey(tag: "com.example.signing")
 ```
 
 `.userPresence` accepts biometrics or the passcode. `.biometryCurrentSet` accepts only the biometrics enrolled at creation, and the key is lost when they change. The level is fixed when the key is created. Using the key throws `userAuthenticationFailed` when the user cancels or fails the prompt. Face ID needs `NSFaceIDUsageDescription` in your Info.plist.
+
+To set your own prompt texts, pass an `LAContext` to `CryptoVaultECDSA.sign`, `CryptoVaultECIES.decrypt` or `CryptoVaultECDH.sharedSecret`.
+
+```swift
+import LocalAuthentication
+
+let context = LAContext()
+context.localizedReason = "Confirm your payment"
+context.localizedCancelTitle = "Not now"
+
+let signature = try ecdsa.sign(message, tag: tag, context: context)
+let secret = try ecies.decrypt(encrypted, tag: wrapTag, context: context)
+let shared = try ecdh.sharedSecret(tag: agreementTag, peerPublicKey: peerPublicKey, context: context)
+```
+
+iOS decides which texts it shows. It depends on the biometry and the level, so check your prompt on a real device.
+
+A context that already passed can skip the next prompt, so one approval can cover several calls. Use a new context for each call when each one needs its own approval. A context you cancel or invalidate throws `userAuthenticationFailed`. A context with `interactionNotAllowed` set cannot show a prompt, so a key that needs one throws instead.
 
 ### CryptoVaultKeychainManager
 

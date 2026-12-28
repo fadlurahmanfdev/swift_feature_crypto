@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 
 /// ECDH P-256. A key is either inside the Secure Enclave and named by a tag, or
@@ -93,7 +94,18 @@ public struct CryptoVaultECDH: Sendable {
     ///   `keyLocked`,
     ///   `userAuthenticationFailed`, `keyAgreementFailed` for every other failure.
     public func sharedSecret(tag: String, peerPublicKey: Data) throws -> Data {
-        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8)) else {
+        try sharedSecret(tag: tag, peerPublicKey: peerPublicKey, context: nil)
+    }
+
+    /// The same as `sharedSecret(tag:peerPublicKey:)`, with your own `LAContext` for the user
+    /// prompt. The library passes it to the Keychain unchanged.
+    ///
+    /// - Parameter context: Its texts, such as `localizedReason`, go to the
+    ///   system prompt. `nil` behaves like the call without it. A context that
+    ///   already passed can skip the next prompt, so use a new one when each
+    ///   use needs its own approval.
+    public func sharedSecret(tag: String, peerPublicKey: Data, context: LAContext?) throws -> Data {
+        guard let key = try SecKeyWrapping.loadKey(tag: Data(tag.utf8), context: context) else {
             throw CryptoVaultError.keyUnavailable
         }
         let attributes: [String: Any] = [
