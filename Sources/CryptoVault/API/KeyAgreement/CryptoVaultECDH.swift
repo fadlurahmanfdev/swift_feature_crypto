@@ -57,6 +57,7 @@ public struct CryptoVaultECDH: Sendable {
     ///   - sharedSecret: The result of `sharedSecret`.
     ///   - salt: Fixed, not secret, and the same on both sides.
     ///   - info: The bytes your app builds. They pass through unchanged.
+    @available(iOS 14.0, *)
     public static func deriveKey(sharedSecret: Data, salt: Data, info: Data) -> SymmetricKey {
         HKDF<SHA256>.deriveKey(
             inputKeyMaterial: SymmetricKey(data: sharedSecret),

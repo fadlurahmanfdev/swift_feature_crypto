@@ -68,6 +68,7 @@ final class ECDHVectorTests: XCTestCase {
         }
     }
 
+    @available(iOS 14.0, *)
     /// Both parties reproduce the keys that OpenSSL derived.
     func testDerivedKeysMatchOpenSSLOnBothSides() throws {
         for vector in try loadVectors().derived.vectors {

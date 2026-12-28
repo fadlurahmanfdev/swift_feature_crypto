@@ -70,6 +70,7 @@ final class X25519VectorTests: XCTestCase {
         }
     }
 
+    @available(iOS 14.0, *)
     /// The primitive (CryptoKit HKDF-SHA256) against RFC 5869.
     func testHKDFKnownAnswers() throws {
         for vector in try loadVectors().hkdf {
@@ -84,6 +85,7 @@ final class X25519VectorTests: XCTestCase {
         }
     }
 
+    @available(iOS 14.0, *)
     /// Both parties reproduce the keys that OpenSSL derived.
     func testDerivedKeysMatchOpenSSLOnBothSides() throws {
         for vector in try loadVectors().derived {

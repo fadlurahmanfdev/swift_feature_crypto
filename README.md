@@ -28,7 +28,7 @@ One Swift package for cryptography, so apps do not copy or rewrite crypto code. 
 
 ## Install
 
-Swift Package Manager, iOS 16+ and macOS 13+. HPKE needs iOS 17 or macOS 14.
+Swift Package Manager, iOS 13+ and macOS 13+. `deriveKey` (HKDF, for X25519 and ECDH) needs iOS 14. HPKE needs iOS 17 or macOS 14.
 
 ```swift
 .package(url: "https://github.com/fadlurahmanfdev/swift_feature_crypto.git", from: "0.0.1")
@@ -192,7 +192,7 @@ PSS uses SHA-256, MGF1 with SHA-256 and a 32-byte salt. `sign` throws `signingFa
 
 ## X25519 key agreement
 
-Each party creates a key pair and sends the public key to the other. Both then get the same shared secret. The shared secret is not a key, so always derive one with `deriveKey` (HKDF-SHA256, 32 bytes).
+Each party creates a key pair and sends the public key to the other. Both then get the same shared secret. The shared secret is not a key, so always derive one with `deriveKey` (HKDF-SHA256, 32 bytes). `deriveKey` needs iOS 14, so an app that targets iOS 13 wraps the call in `if #available(iOS 14.0, *)`.
 
 ```swift
 let x25519 = CryptoVaultX25519()
